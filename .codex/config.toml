@@ -1,0 +1,17 @@
+[mcp_servers.playwright]
+command = "npx"
+args = [
+    "-y",
+    "@playwright/mcp@0.0.86",
+]
+
+[mcp_servers.shadcn]
+command = "npx"
+args = [
+    "-y",
+    "shadcn@4.24.0",
+    "mcp",
+]
+
+[mcp_servers.supabase]
+url = "https://mcp.supabase.com/mcp?project_ref=vdmwjbjdknifgqhrxode&read_only=true&features=database,docs,development,debugging"

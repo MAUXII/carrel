@@ -1,0 +1,207 @@
+import type { Metadata } from "next"
+import Link from "next/link"
+import { Suspense } from "react"
+import { ArrowRight, CalendarClock, CircleCheck, Inbox } from "lucide-react"
+import { Card } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Pebble } from "@/components/mascot/pebble"
+import { PageContainer, PageHeader } from "@/features/shell/page-header"
+import { AddTaskForm } from "@/features/today/add-task-form"
+import { TaskList } from "@/features/today/task-list"
+import { zonedDateKey, zonedParts } from "@/lib/dates"
+import { requireUser } from "@/server/auth"
+import { getProfile } from "@/server/services/profile"
+import { getTodayData } from "@/server/services/today"
+
+export const metadata: Metadata = { title: "Today · Carrel" }
+
+function greeting(hour: number) {
+  if (hour < 5) return "Good evening"
+  if (hour < 12) return "Good morning"
+  if (hour < 18) return "Good afternoon"
+  return "Good evening"
+}
+
+export default function TodayPage() {
+  return (
+    <PageContainer>
+      <Suspense fallback={<TodaySkeleton />}>
+        <TodayContent />
+      </Suspense>
+    </PageContainer>
+  )
+}
+
+function TodaySkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading Today" className="flex flex-col gap-6">
+      <div className="h-9 w-64 animate-pulse rounded-[var(--r)] bg-[var(--opacity-8)] motion-reduce:animate-none" />
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="h-64 animate-pulse rounded-[var(--r-card)] bg-[var(--opacity-4)] motion-reduce:animate-none" />
+        <div className="h-64 animate-pulse rounded-[var(--r-card)] bg-[var(--opacity-4)] motion-reduce:animate-none" />
+      </div>
+    </div>
+  )
+}
+
+async function TodayContent() {
+  const user = await requireUser()
+  const profile = await getProfile(user.id)
+  const timeZone = profile?.timezone ?? "UTC"
+  const now = new Date()
+  const data = await getTodayData()
+
+  const name = profile?.display_name?.split(" ")[0]
+  const dateLabel = new Intl.DateTimeFormat("en", { timeZone, weekday: "long", month: "long", day: "numeric" }).format(now)
+  const dueToday = data.tasks.filter((t) => !t.overdue).length
+  const overdue = data.tasks.length - dueToday
+  const isEmpty = data.tasks.length === 0 && data.stages.every((s) => s.count === 0) && data.attention.length === 0
+
+  return (
+    <>
+      <PageHeader
+        title={`${greeting(zonedParts(now, timeZone).hour)}${name ? `, ${name}` : ""}`}
+        description={
+          <>
+            {dateLabel} · <span className="text-[var(--text-muted)]">{timeZone.replaceAll("_", " ")}</span>
+          </>
+        }
+      />
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <section aria-labelledby="todo-heading" className="flex flex-col gap-3 lg:row-span-2">
+          <SectionHeading id="todo-heading" title="To do today">
+            {data.tasks.length ? (
+              <span className="text-sm text-[var(--text-muted)]">
+                {dueToday} due today{overdue ? ` · ${overdue} overdue` : ""}
+              </span>
+            ) : null}
+          </SectionHeading>
+          <Card className="flex flex-col gap-3">
+            <AddTaskForm todayKey={zonedDateKey(now, timeZone)} />
+            {data.tasks.length ? (
+              <TaskList tasks={data.tasks} timeZone={timeZone} />
+            ) : (
+              <EmptyState
+                mood={isEmpty ? "empty" : "idle"}
+                title="Nothing due today"
+                body="Add a task above, or enjoy the free time."
+              />
+            )}
+          </Card>
+        </section>
+
+        <section aria-labelledby="pipeline-heading" className="flex flex-col gap-3">
+          <SectionHeading id="pipeline-heading" title="Applications">
+            <Link href="/pipeline" className="inline-flex items-center gap-1 text-sm text-[var(--link)] underline-offset-4 hover:underline">
+              Pipeline <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </SectionHeading>
+          <Card>
+            {data.stages.some((s) => s.count > 0) ? (
+              <dl className="flex flex-col">
+                {data.stages.map((s) => (
+                  <div key={s.id} className="flex h-9 items-center justify-between border-b border-[var(--divider)] last:border-b-0">
+                    <dt className="text-md text-[var(--text-secondary-alpha)]">{s.name}</dt>
+                    <dd className="text-md font-semibold tabular-nums">{s.count}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <EmptyState title="No applications yet" body="Applications appear here once you start tracking them in the Pipeline." />
+            )}
+          </Card>
+        </section>
+
+        <section aria-labelledby="interviews-heading" className="flex flex-col gap-3">
+          <SectionHeading id="interviews-heading" title="Interviews" />
+          <Card>
+            {data.interviewing.length ? (
+              <ul className="flex flex-col">
+                {data.interviewing.map((a) => (
+                  <li key={a.id} className="flex min-h-11 items-center gap-3 border-b border-[var(--divider)] py-2 last:border-b-0">
+                    <CalendarClock className="size-4 shrink-0 text-[var(--text-tertiary-alpha)]" aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-md">{a.title}</span>
+                      {a.company ? <span className="block truncate text-sm text-[var(--text-muted)]">{a.company}</span> : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState title="No applications in interviews" body="Scheduled interview times arrive with the Calendar." />
+            )}
+          </Card>
+        </section>
+
+        <section aria-labelledby="attention-heading" className="flex flex-col gap-3 lg:col-span-2">
+          <SectionHeading id="attention-heading" title="Needs your attention">
+            <Link href="/inbox" className="inline-flex items-center gap-1 text-sm text-[var(--link)] underline-offset-4 hover:underline">
+              Inbox <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </SectionHeading>
+          <Card>
+            {data.attention.length ? (
+              <ul className="flex flex-col">
+                {data.attention.map((o) => (
+                  <li key={`${o.reason}-${o.id}`} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--divider)] py-2 last:border-b-0">
+                    {o.reason === "review" ? (
+                      <Inbox className="size-4 shrink-0 text-[var(--text-tertiary-alpha)]" aria-hidden="true" />
+                    ) : (
+                      <CalendarClock className="size-4 shrink-0 text-[var(--text-tertiary-alpha)]" aria-hidden="true" />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-md">{o.title}</span>
+                      {o.company ? <span className="block truncate text-sm text-[var(--text-muted)]">{o.company}</span> : null}
+                    </span>
+                    {o.reason === "review" ? (
+                      <Badge tone="info">To review</Badge>
+                    ) : (
+                      <Badge tone="warning">
+                        Deadline{" "}
+                        {new Intl.DateTimeFormat("en", { timeZone, month: "short", day: "numeric" }).format(new Date(o.deadline_at!))}
+                      </Badge>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState icon title="All caught up" body="No opportunities waiting for review and no deadlines this week." />
+            )}
+          </Card>
+        </section>
+      </div>
+    </>
+  )
+}
+
+function SectionHeading({ id, title, children }: { id: string; title: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <h2 id={id} className="text-lg font-semibold">{title}</h2>
+      {children}
+    </div>
+  )
+}
+
+function EmptyState({
+  title,
+  body,
+  mood,
+  icon,
+}: {
+  title: string
+  body: string
+  mood?: "empty" | "idle"
+  icon?: boolean
+}) {
+  return (
+    <div className="flex items-center gap-4 py-3">
+      {mood ? <Pebble size={40} mood={mood} /> : icon ? <CircleCheck className="size-5 shrink-0 text-[var(--text-tertiary-alpha)]" aria-hidden="true" /> : null}
+      <div className="flex flex-col gap-0.5">
+        <p className="text-md font-medium">{title}</p>
+        <p className="text-sm text-[var(--text-muted)]">{body}</p>
+      </div>
+    </div>
+  )
+}
