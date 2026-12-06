@@ -15,6 +15,8 @@ export type InboxItem = {
   deadline_at: string | null
   created_at: string
   company: { id: string; name: string } | null
+  /** True when a Job Snapshot exists; the text loads on demand (it can be up to 200k characters). */
+  has_snapshot: boolean
 }
 
 /** Opportunities waiting for review, newest first (D-04: one Inbox for every source). */
@@ -24,12 +26,33 @@ export async function listInbox(): Promise<InboxItem[]> {
     "opportunities.select",
     await db
       .from("opportunities")
-      .select("id, title, source, source_url, location, work_mode, deadline_at, created_at, company:companies(id, name)")
+      .select(
+        "id, title, source, source_url, location, work_mode, deadline_at, created_at, company:companies(id, name), job_snapshots(count)",
+      )
       .eq("status", "pending_review")
       .order("created_at", { ascending: false })
       .limit(500),
   )
-  return (rows ?? []).map((r) => ({ ...r, company: one(r.company) })) as InboxItem[]
+  return (rows ?? []).map(({ job_snapshots, ...r }) => ({
+    ...r,
+    company: one(r.company),
+    has_snapshot: (one(job_snapshots as { count: number }[])?.count ?? 0) > 0,
+  })) as InboxItem[]
+}
+
+/** Latest Job Snapshot text for one opportunity (RLS-scoped), or null. */
+export async function getLatestSnapshot(opportunityId: string): Promise<{ content_text: string; captured_at: string } | null> {
+  const db = await createClient()
+  return check(
+    "job_snapshots.select",
+    await db
+      .from("job_snapshots")
+      .select("content_text, captured_at")
+      .eq("opportunity_id", opportunityId)
+      .order("captured_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  )
 }
 
 export const quickAddSchema = z.object({

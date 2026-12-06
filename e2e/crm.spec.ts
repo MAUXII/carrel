@@ -49,7 +49,13 @@ test("J1: capture an opportunity with Quick Add, catch the duplicate, promote it
   await expect(dup).toBeHidden()
   await expect(page.getByRole("listitem").filter({ hasText: "(again)" })).toHaveCount(0)
 
+  // Review the saved posting before deciding.
+  await row.getByRole("button", { name: `Show posting: ${ROLE}` }).click()
+  await expect(row.getByRole("button", { name: `Hide posting: ${ROLE}` })).toHaveAttribute("aria-expanded", "true")
+  await expect(row.getByRole("region", { name: `Posting text for ${ROLE}` })).toContainText("Go, Kubernetes, Postgres.")
   expect(await axe(page)).toEqual([])
+  await row.getByRole("button", { name: `Hide posting: ${ROLE}` }).click()
+  await expect(row.getByRole("region", { name: `Posting text for ${ROLE}` })).toHaveCount(0)
 
   await row.getByRole("button", { name: `Move to Pipeline: ${ROLE}` }).click()
   await expect(page.getByText("Nothing to review")).toBeVisible()
@@ -174,6 +180,7 @@ test("Import: preview flags duplicates, commits only new rows, and a second run 
   const row = page.getByRole("listitem").filter({ hasText: "Backend Engineer" })
   await expect(row.getByText("Imported")).toBeVisible()
   await expect(row.getByText(/Deadline Jan 15/)).toBeVisible()
+  await expect(row.getByRole("button", { name: "Show posting: Backend Engineer" })).toBeVisible()
 
   // Same file again: everything is a duplicate now.
   await page.goto("/inbox/import")

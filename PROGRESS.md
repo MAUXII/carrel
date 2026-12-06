@@ -1,14 +1,14 @@
 # PROGRESS
 
 ## Current phase
-**Phase 03 — Core CRM workflows: built and verified 2026-12-06, waiting for owner acceptance.** Not committed yet.
+**Phase 03 — Core CRM workflows: built and verified 2026-12-06, waiting for owner acceptance.** Committed as af30f10; Inbox posting preview added after (uncommitted).
 
 Last checkpoint: 2026-12-06 (Phase 03 complete locally; Phase 02 commit d950b3a).
 
 ## Phase 03 — built, pending acceptance (2026-12-06)
 Authorized 2026-12-06. Owner choices: migrations via temporary read-write MCP (D-13 extended), J2 partial now (D-14), one Inbox for every source (D-04), E2E on the current project with a dedicated test user (D-15).
 - Database (applied to `vdmwjbjdknifgqhrxode`): `phase03_schema` (contacts, job_snapshots, application_contacts, imports; `companies.search`, `applications.position` and `notes_md`) and `phase03_rls` (RLS + grants; RPCs `promote_opportunity`, `move_application`, `commit_import`, `import_resolve_company`, `search_workspace`). pgTAP `supabase/tests/rls_phase03.test.sql` 55/55. MCP back to read-only. Details in `docs/DATA_MODEL.md` §6.
-- Inbox: one list for manual, imported and assistant items with a source badge; Quick Add (Inbox button and Ctrl+K) with normalized links, exact-link duplicate warning and optional posting text saved as a Job Snapshot; Move to Pipeline; Dismiss with Undo.
+- Inbox: one list for manual, imported and assistant items with a source badge; Quick Add (Inbox button and Ctrl+K) with normalized links, exact-link duplicate warning and optional posting text saved as a Job Snapshot; Move to Pipeline; Dismiss with Undo. Show posting: an Inbox item with a Job Snapshot expands its saved posting text (loaded on demand, scrollable region) so it can be read before moving.
 - Import (`/inbox/import`): upload or paste JSON (≤ 2 MB, schema_version 1, bare array or Carrel export); server-side preview with New / Duplicate / Possible duplicate / Invalid per row; possible duplicates opt-in; the server re-parses on commit (the browser never sends the payload); report after commit; every import kept in `imports`.
 - Pipeline: kanban (dnd-kit, pointer + keyboard with screen-reader announcements), "Move to" menu per card as the keyboard alternative, list view, title/company filter, priority filter, stage settings (rename, re-type, reorder, add, delete when empty). Entering an applied stage always opens a date confirmation; after it, an optional follow-up task (default +7 days) that shows in Today.
 - Application workspace (`/pipeline/[id]`): stage and priority, applied confirmation badge, facts, Job Snapshot versions, notes, tasks, linked contacts with role, activity timeline, archive/restore.

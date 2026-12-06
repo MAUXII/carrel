@@ -8,6 +8,7 @@ import { getProfile } from "@/server/services/profile"
 import { commitImport, type ImportReport } from "@/server/services/imports"
 import {
   getExistingKeys,
+  getLatestSnapshot,
   promoteOpportunity,
   quickAddOpportunity,
   quickAddSchema,
@@ -80,6 +81,14 @@ export async function restoreOpportunity(id: string) {
   if (!user) throw new Error(SESSION_ENDED)
   await setOpportunityStatus(user.id, idSchema.parse(id), "pending_review")
   refresh()
+}
+
+/** Posting text for the Inbox review, loaded when the user opens it. */
+export async function loadPosting(id: string): Promise<{ text: string; capturedAt: string } | null> {
+  const user = await getSessionUser()
+  if (!user) throw new Error(SESSION_ENDED)
+  const snap = await getLatestSnapshot(idSchema.parse(id))
+  return snap ? { text: snap.content_text, capturedAt: snap.captured_at } : null
 }
 
 /** Moves an Inbox item into the Pipeline. Returns the application id. */

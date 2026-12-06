@@ -3,11 +3,12 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { ArrowRight, Bot, ExternalLink, FileJson, PenLine, Puzzle, X } from "lucide-react"
+import { ArrowRight, Bot, ChevronDown, ExternalLink, FileJson, PenLine, Puzzle, X } from "lucide-react"
+import { cn } from "cn"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { InboxItem } from "@/server/services/opportunities"
-import { dismissOpportunity, promoteToPipeline, restoreOpportunity } from "./actions"
+import { dismissOpportunity, loadPosting, promoteToPipeline, restoreOpportunity } from "./actions"
 
 const SOURCE: Record<InboxItem["source"], { label: string; icon: React.ReactNode }> = {
   manual: { label: "Added by you", icon: <PenLine aria-hidden="true" /> },
@@ -88,8 +89,9 @@ export function InboxList({ items, timeZone }: { items: InboxItem[]; timeZone: s
           <li
             key={item.id}
             data-row={item.id}
-            className="flex flex-col gap-3 border-b border-[var(--divider)] py-3 last:border-b-0 sm:flex-row sm:items-center"
+            className="flex flex-col gap-2 border-b border-[var(--divider)] py-3 last:border-b-0"
           >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="truncate text-md font-medium">{item.title}</span>
@@ -134,9 +136,76 @@ export function InboxList({ items, timeZone }: { items: InboxItem[]; timeZone: s
                 Move to Pipeline <ArrowRight />
               </Button>
             </div>
+            </div>
+            {item.has_snapshot ? <Posting id={item.id} title={item.title} timeZone={timeZone} /> : null}
           </li>
         )
       })}
     </ul>
+  )
+}
+
+/** Disclosure with the saved posting text, fetched the first time it opens. */
+function Posting({ id, title, timeZone }: { id: string; title: string; timeZone: string }) {
+  const [open, setOpen] = React.useState(false)
+  const [state, setState] = React.useState<
+    { kind: "idle" } | { kind: "loading" } | { kind: "error" } | { kind: "loaded"; text: string; capturedAt: string } | { kind: "empty" }
+  >({ kind: "idle" })
+  const panelId = `posting-${id}`
+
+  async function toggle() {
+    const next = !open
+    setOpen(next)
+    if (next && (state.kind === "idle" || state.kind === "error")) {
+      setState({ kind: "loading" })
+      try {
+        const r = await loadPosting(id)
+        setState(r ? { kind: "loaded", ...r } : { kind: "empty" })
+      } catch {
+        setState({ kind: "error" })
+      }
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-controls={panelId}
+        // Starts with the visible text (WCAG 2.5.3); an sr-only span would add a stray space.
+        aria-label={`${open ? "Hide posting" : "Show posting"}: ${title}`}
+        className="inline-flex w-fit items-center gap-1 rounded-[0.375rem] text-sm text-[var(--link)] underline-offset-4 outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-[var(--link)]"
+      >
+        <ChevronDown className={cn("size-3.5 transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
+        {open ? "Hide posting" : "Show posting"}
+      </button>
+      {open ? (
+        <div id={panelId} className="squircle rounded-[var(--r)] bg-[var(--opacity-4)] px-3 py-2.5">
+          {state.kind === "loading" || state.kind === "idle" ? (
+            <p className="text-sm text-[var(--text-muted)]" aria-live="polite">Loading the posting…</p>
+          ) : state.kind === "error" ? (
+            <p role="alert" className="text-sm text-[var(--error-text)]">Could not load the posting. Close and try again.</p>
+          ) : state.kind === "empty" ? (
+            <p className="text-sm text-[var(--text-muted)]">No posting text saved.</p>
+          ) : (
+            <>
+              <p className="pb-1.5 text-xs text-[var(--text-muted)]">
+                Saved {new Intl.DateTimeFormat("en", { timeZone, month: "short", day: "numeric", year: "numeric" }).format(new Date(state.capturedAt))}
+              </p>
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label={`Posting text for ${title}`}
+                className="max-h-72 overflow-y-auto text-md leading-relaxed whitespace-pre-wrap outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--text-primary)]"
+              >
+                {state.text}
+              </div>
+            </>
+          )}
+        </div>
+      ) : null}
+    </div>
   )
 }
