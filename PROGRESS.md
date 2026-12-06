@@ -1,11 +1,31 @@
 # PROGRESS
 
 ## Current phase
-**Phase 02 — Shell, auth, Today: in progress (authorized 2026-12-05).** Built and verified locally; D-05 resolved (Vercel Hobby, private preview live behind Vercel Authentication). Remaining: real email/GitHub sign-in by the owner on the preview.
+**Phase 03 — Core CRM workflows: built and verified 2026-12-06, waiting for owner acceptance.** Not committed yet.
 
-Last checkpoint: 2026-12-06 (D-05 resolved; private preview deployed).
+Last checkpoint: 2026-12-06 (Phase 03 complete locally; Phase 02 commit d950b3a).
 
-## Phase 02 — in progress
+## Phase 03 — built, pending acceptance (2026-12-06)
+Authorized 2026-12-06. Owner choices: migrations via temporary read-write MCP (D-13 extended), J2 partial now (D-14), one Inbox for every source (D-04), E2E on the current project with a dedicated test user (D-15).
+- Database (applied to `vdmwjbjdknifgqhrxode`): `phase03_schema` (contacts, job_snapshots, application_contacts, imports; `companies.search`, `applications.position` and `notes_md`) and `phase03_rls` (RLS + grants; RPCs `promote_opportunity`, `move_application`, `commit_import`, `import_resolve_company`, `search_workspace`). pgTAP `supabase/tests/rls_phase03.test.sql` 55/55. MCP back to read-only. Details in `docs/DATA_MODEL.md` §6.
+- Inbox: one list for manual, imported and assistant items with a source badge; Quick Add (Inbox button and Ctrl+K) with normalized links, exact-link duplicate warning and optional posting text saved as a Job Snapshot; Move to Pipeline; Dismiss with Undo.
+- Import (`/inbox/import`): upload or paste JSON (≤ 2 MB, schema_version 1, bare array or Carrel export); server-side preview with New / Duplicate / Possible duplicate / Invalid per row; possible duplicates opt-in; the server re-parses on commit (the browser never sends the payload); report after commit; every import kept in `imports`.
+- Pipeline: kanban (dnd-kit, pointer + keyboard with screen-reader announcements), "Move to" menu per card as the keyboard alternative, list view, title/company filter, priority filter, stage settings (rename, re-type, reorder, add, delete when empty). Entering an applied stage always opens a date confirmation; after it, an optional follow-up task (default +7 days) that shows in Today.
+- Application workspace (`/pipeline/[id]`): stage and priority, applied confirmation badge, facts, Job Snapshot versions, notes, tasks, linked contacts with role, activity timeline, archive/restore.
+- Companies and contacts: list, create, edit, delete (with confirmation); company page lists its jobs and people; contact page lists linked applications.
+- Search: Ctrl+K full-text search over jobs (also by company), companies and contacts.
+- Export: Settings → Your data: full JSON (`/export/carrel.json`, import-compatible) and CSV per list (opportunities, applications, companies, contacts, tasks) with formula-injection protection.
+- Tests: Vitest 45/45. Playwright 10/10 (`e2e/crm.spec.ts`): J1, J2 partial, keyboard drag and drop, Move-to menu, import dedupe + re-run, J5 export + round trip into the same and into an empty workspace, search, stages, contacts. axe (serious/critical) clean on Inbox, Pipeline, workspace, import preview, contact page.
+
+### Verification (Playwright + axe-core, 2026-12-06)
+- Screens checked at 1440 and 390 px, light and dark, reduced motion: Inbox, Pipeline board and list, workspace, import, companies, contacts, settings, dialogs, palette.
+- Bugs found and fixed: forms lost typed values after a validation error (React 19 resets action forms; values now echoed back); `usePathname` outside Suspense broke prerendering of dynamic routes (`/pipeline/[id]` etc.); SegmentedControl hydration mismatch for reduced-motion users (goo layer now renders after hydration); dnd-kit `aria-describedby` id mismatch; account-menu and Inbox button names did not contain their visible text (WCAG 2.5.3); inline link without underline.
+- `tsc`, `eslint`, `vitest`, `pnpm build` pass.
+- Not verified: Phase 02 pgTAP suite after the Phase 03 migrations (needs a read-write session); deployment of Phase 03 to the Vercel preview (not done; needs approval).
+
+
+## Phase 02 — completed (2026-12-06)
+- Owner acceptance on the private preview (2026-12-06): GitHub sign-in, sign-out, sign-up with a real email (confirmation link to the preview), password reset: all pass. Supabase redirect URLs include `https://carrel-nine.vercel.app/**`.
 - Decisions 2026-12-05: D-06 deferred (built-in SMTP for development); D-13 migrations via temporary read-write MCP; D-05 spike behind Cloudflare Access.
 - D-05 resolved 2026-12-06: Vercel Hobby (see `docs/DECISIONS.md`). Project `mauxiis-projects/carrel`, production URL https://carrel-nine.vercel.app, functions in `gru1`, `ssoProtection: all` (anonymous requests redirect to Vercel login; verified with curl). Env: public Supabase URL/key and `NEXT_PUBLIC_APP_URL`. Authenticated smoke via `vercel curl`: /sign-in, /sign-up, /forgot-password, /design 200 (Cache Components work); /today redirects; bad callback goes to `/sign-in?error=link`. Incident: the first deploy used the default `all_except_custom_domains`, which left the production `.vercel.app` domain public for a few minutes; deployment removed, protection switched to `all`, no sign-ups in that window (auth.users checked). Cloudflare Worker `carrel-preview` deleted, OpenNext/wrangler removed, wrangler logged out.
 - Database (`supabase/migrations/`, applied to `vdmwjbjdknifgqhrxode`): profiles, pipeline_stages, companies, opportunities, applications, tasks, activity_events; RLS on all; composite FKs; revoke-then-grant privileges; signup trigger (profile + 6 default stages); `today_*` security-invoker views; applied-status guards (check constraints + triggers). Deviations listed in `docs/DATA_MODEL.md` §5.
@@ -52,7 +72,7 @@ Last checkpoint: 2026-12-06 (D-05 resolved; private preview deployed).
 - Known dev-only console error: hydration mismatch on `caret-color` injected by the Playwright browser, not by app code.
 
 ## Blockers
-- **Custom SMTP (D-06):** needed before Phase 02 auth. Requires the optional domain or another free SMTP decision.
+- **Custom SMTP (D-06):** needed before anyone other than the owner signs up (built-in SMTP: team addresses only, 2/hour). Candidate: Resend on a `mal.dev` subdomain (owner owns the domain).
 - **21st MCP:** needs a free API key from the user (optional).
 - Aceternity Gooey Input license not verified (candidate for the command-palette trigger).
 
@@ -60,9 +80,10 @@ Last checkpoint: 2026-12-06 (D-05 resolved; private preview deployed).
 D-01: formal trademark/domain check for "Carrel" pending before public launch. D-04, D-06 (before any deploy for others), D-07, D-08 in `docs/DECISIONS.md`.
 
 ## Next actions
-1. Owner tests sign-up with a real email, password reset and GitHub sign-in.
-2. Owner adds `https://carrel-nine.vercel.app/**` to Supabase Auth redirect URLs, then tests GitHub and email flows on the preview. Owner may turn Windows Developer Mode back off (only needed for the OpenNext build).
-3. Close Phase 02; Phase 03 only after authorization.
+1. Owner reviews and accepts Phase 03 (run `pnpm dev`, or `pnpm exec playwright test`).
+2. Commit Phase 03 when the owner asks.
+3. Re-run the Phase 02 pgTAP suite in the next read-write session.
+4. Owner may turn Windows Developer Mode back off (only needed for the dropped OpenNext build).
 
 ## Phase 00 — completed (2026-12-03)
 Docs, research, architecture, data model draft, 7 project subagents, `founder-mode` skill, MCP config (Playwright, shadcn, Supabase), `git init`.

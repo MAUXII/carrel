@@ -30,6 +30,8 @@ type SegmentedControlProps<T extends string> = {
   className?: string
 }
 
+const subscribeNever = () => () => {}
+
 const LEAD = { type: "spring", stiffness: 520, damping: 40, mass: 0.9 } as const
 const TRAIL = { type: "spring", stiffness: 170, damping: 20, mass: 1 } as const
 
@@ -49,7 +51,10 @@ export function SegmentedControl<T extends string>({
   const count = options.length
   const left = `${(index * 100) / count}%`
   const width = `${100 / count}%`
-  const showGoo = gooey && !reduceMotion
+  // The server cannot know the motion preference: render the goo layer only after hydration,
+  // so reduced-motion users get the same HTML on both sides (no hydration mismatch).
+  const hydrated = React.useSyncExternalStore(subscribeNever, () => true, () => false)
+  const showGoo = gooey && hydrated && !reduceMotion
 
   function onKeyDown(event: React.KeyboardEvent) {
     const keys: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }

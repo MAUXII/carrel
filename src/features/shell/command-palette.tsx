@@ -5,23 +5,28 @@ import { useRouter } from "next/navigation"
 import { Command } from "cmdk"
 import { Dialog as D, VisuallyHidden } from "radix-ui"
 import { useTheme } from "next-themes"
-import { LogOut, Monitor, Moon, Search, SunMedium } from "lucide-react"
+import { Briefcase, Building2, LogOut, Monitor, Moon, Plus, Search, SunMedium, Upload, User } from "lucide-react"
 import { primaryNav, settingsNav } from "./nav"
 import { Kbd } from "@/components/ui/kbd"
+import { useQuickAdd } from "@/features/inbox/quick-add"
+import { search } from "@/features/search/actions"
+import type { SearchHit } from "@/server/services/directory"
 
 type Ctx = { open: () => void }
 const PaletteContext = React.createContext<Ctx>({ open: () => {} })
 export const useCommandPalette = () => React.useContext(PaletteContext)
 
 /**
- * Command palette skeleton (Phase 02): navigation, theme and sign-out.
- * Quick Add and search join in Phase 03. Opens with Ctrl/Cmd+K.
+ * Command palette: search, Quick Add, navigation, theme and sign-out. Opens with Ctrl/Cmd+K.
  */
 export function CommandPaletteProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = React.useState(false)
   const router = useRouter()
   const { setTheme } = useTheme()
   const signOutRef = React.useRef<HTMLFormElement>(null)
+  const quickAdd = useQuickAdd()
+  const [query, setQuery] = React.useState("")
+  const hits = useSearch(open ? query : "")
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -50,7 +55,13 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
     <PaletteContext.Provider value={ctx}>
       {children}
       <form ref={signOutRef} action="/auth/sign-out" method="post" hidden />
-      <D.Root open={open} onOpenChange={setOpen}>
+      <D.Root
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o)
+          if (!o) setQuery("")
+        }}
+      >
         <D.Portal>
           <D.Overlay className="fixed inset-0 z-50 bg-black/30 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
           <D.Content
@@ -64,13 +75,36 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
               <div className="flex items-center gap-2 border-b border-[var(--divider)] px-4">
                 <Search className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
                 <Command.Input
-                  placeholder="Go to, or type a command…"
+                  value={query}
+                  onValueChange={setQuery}
+                  placeholder="Search, go to, or type a command…"
                   className="h-12 w-full bg-transparent text-md outline-none placeholder:text-[var(--text-placeholder)]"
                 />
                 <Kbd>Esc</Kbd>
               </div>
               <Command.List className="max-h-[min(60vh,420px)] overflow-y-auto p-1.5 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-[var(--text-muted)]">
-                <Command.Empty className="px-3 py-6 text-center text-sm text-[var(--text-muted)]">No matching commands.</Command.Empty>
+                <Command.Empty className="px-3 py-6 text-center text-sm text-[var(--text-muted)]">
+                  {hits.loading ? "Searching…" : "No matches."}
+                </Command.Empty>
+                {hits.items.length ? (
+                  <Command.Group heading="Results">
+                    {hits.items.map((hit) => (
+                      <PaletteItem
+                        key={`${hit.kind}-${hit.id}`}
+                        value={`result ${hit.kind} ${hit.id} ${query}`}
+                        onSelect={run(() => router.push(hrefFor(hit)))}
+                        icon={hit.kind === "company" ? <Building2 /> : hit.kind === "contact" ? <User /> : <Briefcase />}
+                      >
+                        <span className="min-w-0 flex-1 truncate">{hit.title}</span>
+                        {hit.subtitle ? <span className="max-w-[45%] truncate text-xs text-[var(--text-muted)]">{hit.subtitle}</span> : null}
+                      </PaletteItem>
+                    ))}
+                  </Command.Group>
+                ) : null}
+                <Command.Group heading="Create">
+                  <PaletteItem onSelect={run(quickAdd.open)} icon={<Plus />}>Add opportunity</PaletteItem>
+                  <PaletteItem onSelect={run(() => router.push("/inbox/import"))} icon={<Upload />}>Import JSON</PaletteItem>
+                </Command.Group>
                 <Command.Group heading="Go to">
                   {[...primaryNav, settingsNav].map((item) => (
                     <PaletteItem key={item.href} onSelect={run(() => router.push(item.href))} icon={<item.icon />}>
@@ -95,9 +129,47 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
   )
 }
 
-function PaletteItem({ children, icon, onSelect }: { children: React.ReactNode; icon: React.ReactNode; onSelect: () => void }) {
+function hrefFor(hit: SearchHit) {
+  if (hit.kind === "company") return `/companies/${hit.id}`
+  if (hit.kind === "contact") return `/contacts/${hit.id}`
+  return hit.application_id ? `/pipeline/${hit.application_id}` : "/inbox"
+}
+
+/** Debounced full-text search; stale responses are dropped. */
+function useSearch(query: string) {
+  const q = query.trim()
+  const [result, setResult] = React.useState<{ q: string; items: SearchHit[] }>({ q: "", items: [] })
+  React.useEffect(() => {
+    if (q.length < 2) return
+    let live = true
+    const t = setTimeout(() => {
+      search(q)
+        .then((items) => live && setResult({ q, items }))
+        .catch(() => live && setResult({ q, items: [] }))
+    }, 180)
+    return () => {
+      live = false
+      clearTimeout(t)
+    }
+  }, [q])
+  if (q.length < 2) return { items: [] as SearchHit[], loading: false }
+  return { items: result.q === q ? result.items : [], loading: result.q !== q }
+}
+
+function PaletteItem({
+  children,
+  icon,
+  onSelect,
+  value,
+}: {
+  children: React.ReactNode
+  icon: React.ReactNode
+  onSelect: () => void
+  value?: string
+}) {
   return (
     <Command.Item
+      value={value}
       onSelect={onSelect}
       className="flex h-9 cursor-pointer items-center gap-2.5 rounded-[0.375rem] px-2 text-sm outline-none select-none data-[selected=true]:bg-[var(--bg-hover)] [&_svg]:size-4 [&_svg]:text-[var(--text-tertiary-alpha)]"
     >

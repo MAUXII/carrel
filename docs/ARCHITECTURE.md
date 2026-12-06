@@ -28,6 +28,8 @@ Status: Phase 00 proposal. Nothing is implemented yet.
 
 Install each only when its phase needs it.
 
+Installed in Phase 03: `@dnd-kit/core` 6.3.1, `@dnd-kit/sortable` 10.0.0, `@dnd-kit/utilities` 3.2.2 (MIT; the stable 6.x line, not the pre-1.0 `@dnd-kit/react`); dev: `@playwright/test` 1.65.2 (Apache-2.0). `experimental.serverActions.bodySizeLimit` is 3 MB for JSON imports (2 MB of data).
+
 Installed in Phase 02: `@supabase/supabase-js` 2.120.0, `@supabase/ssr` 0.12.7, `zod` 4.6.7, `cmdk` 1.1.1 (MIT), `server-only` 0.0.1; dev: `vitest` 5.1.2.
 
 Next.js 16 notes: `src/proxy.ts` (formerly middleware) refreshes the Supabase session and makes optimistic redirects; it runs on the Node.js runtime (works on Vercel; OpenNext marks Node middleware experimental, see D-05). `cacheComponents` is on, so every request read (cookies, searchParams) sits behind `<Suspense>`, and the server Supabase client calls `io()` before supabase-js reads `Date.now()`.

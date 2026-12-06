@@ -13,6 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { QuickAddProvider } from "@/features/inbox/quick-add"
 import { CommandPaletteProvider, useCommandPalette } from "./command-palette"
 import { UserMenu } from "./user-menu"
 import { isActive, primaryNav, settingsNav, type NavItem } from "./nav"
@@ -23,6 +24,7 @@ type Props = { userPromise: Promise<ShellUser>; children: React.ReactNode }
 export function AppShell({ userPromise, children }: Props) {
   const user = userPromise
   return (
+    <QuickAddProvider>
     <CommandPaletteProvider>
       <a
         href="#main"
@@ -41,11 +43,24 @@ export function AppShell({ userPromise, children }: Props) {
         <MobileTabBar />
       </div>
     </CommandPaletteProvider>
+    </QuickAddProvider>
+  )
+}
+
+/** Reads the pathname inside Suspense: on dynamic routes it is runtime data (Cache Components). */
+function ReadPathname({ render }: { render: (pathname: string) => React.ReactNode }) {
+  return render(usePathname())
+}
+
+function WithPathname({ render }: { render: (pathname: string) => React.ReactNode }) {
+  return (
+    <React.Suspense fallback={render("")}>
+      <ReadPathname render={render} />
+    </React.Suspense>
   )
 }
 
 function Sidebar({ user }: { user: Promise<ShellUser> }) {
-  const pathname = usePathname()
   const palette = useCommandPalette()
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-4 border-r border-[var(--divider)] bg-[var(--bg-secondary)] px-3 py-4 md:flex">
@@ -62,13 +77,17 @@ function Sidebar({ user }: { user: Promise<ShellUser> }) {
         <span className="flex-1 truncate text-left">Jump to…</span>
         <Kbd>Ctrl K</Kbd>
       </button>
-      <nav aria-label="Primary" className="flex flex-col gap-0.5">
-        {primaryNav.map((item) => (
-          <SidebarLink key={item.href} item={item} active={isActive(pathname, item.href)} />
-        ))}
-      </nav>
+      <WithPathname
+        render={(pathname) => (
+          <nav aria-label="Primary" className="flex flex-col gap-0.5">
+            {primaryNav.map((item) => (
+              <SidebarLink key={item.href} item={item} active={isActive(pathname, item.href)} />
+            ))}
+          </nav>
+        )}
+      />
       <div className="mt-auto flex flex-col gap-0.5">
-        <SidebarLink item={settingsNav} active={isActive(pathname, settingsNav.href)} />
+        <WithPathname render={(pathname) => <SidebarLink item={settingsNav} active={isActive(pathname, settingsNav.href)} />} />
         <div className="mt-2 border-t border-[var(--divider)] pt-2">
           <React.Suspense fallback={<div className="h-11" aria-hidden="true" />}>
             <AccountMenu user={user} />
@@ -135,7 +154,10 @@ const MOBILE_TABS = primaryNav.slice(0, 4)
 const MOBILE_MORE = [...primaryNav.slice(4), settingsNav]
 
 function MobileTabBar() {
-  const pathname = usePathname()
+  return <WithPathname render={(pathname) => <MobileTabBarView pathname={pathname} />} />
+}
+
+function MobileTabBarView({ pathname }: { pathname: string }) {
   const moreActive = MOBILE_MORE.some((i) => isActive(pathname, i.href))
   return (
     <nav

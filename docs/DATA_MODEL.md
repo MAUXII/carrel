@@ -104,3 +104,29 @@ Today helper views (`security_invoker = true`, select for `authenticated` only)
 - `today_stage_counts`: non-archived applications per stage, including empty stages.
 - `today_opportunities`: `pending_review`, or deadline within 7 days with no applied/archived application and not dismissed.
 - Upcoming interviews (Today question 3) wait for the `interviews` table (Phase 04).
+
+## 6. Phase 03 implementation notes
+Migrations: `20261206000100_phase03_schema.sql` (tables, columns, checks, indexes, triggers) and `20261206000200_phase03_rls.sql` (RLS, grants, RPCs). Tests: `supabase/tests/rls_phase03.test.sql` (55 pgTAP assertions).
+
+New tables
+- `contacts`: optional company (composite FK, `on delete set null (company_id)`), `search` over name (A), role (B), email split on `@ . _ + -` (C).
+- `job_snapshots`: insert/select only (immutable). `content_hash` is set by trigger (sha256 of the text); unique `(opportunity_id, user_id, content_hash)`, so saving the same text twice is a no-op.
+- `application_contacts`: PK `(application_id, contact_id)`, optional `role` (≤ 100).
+- `imports`: audit of every import. `payload` (object, ≤ 4 MB) holds the normalized rows the app built, `report` the counts. Status `previewed → committed | discarded`; a trigger blocks any change after a terminal status.
+
+Deviations from the draft
+- No `notes` table yet: `notes_md` lives on `applications` (new) and `contacts`. A separate notes table returns if notes need history or several per record.
+- `applications.position` (double precision) orders cards inside a stage (fractional ranking: new position = midpoint of neighbours; new cards go to max + 1024).
+- `companies.search` added (name A, domain split on `. -` B, industry and location C).
+
+Functions (all `security invoker`, `search_path = ''`, execute for `authenticated` only)
+- `promote_opportunity(id, stage?)`: creates the application in the first `active` stage, marks the opportunity `converted`, logs `application.created`. Idempotent.
+- `move_application(id, stage, position, applied_at?)`: one transaction for drag and drop. `applied_at` is the user's explicit confirmation (`applied_confirmed_by = 'user'`); the applied-stage trigger still rejects an unconfirmed move into an applied stage. Logs `application.applied_confirmed` and `application.stage_changed`.
+- `commit_import(import_id)`: writes companies, then opportunities (link duplicates skipped by the `(user_id, source_url_normalized)` unique index), snapshots and contacts (dedupe by email, else name + company), honouring each row's `include`; events use `actor_type = 'import'`.
+- `search_workspace(q, limit)`: prefix full-text search (`simple` config, ≤ 8 tokens) over opportunities (also matching their company), companies and contacts; limit clamped to 1–50.
+
+Import format (schema_version 1)
+- Accepted: a bare array of opportunities, or `{ format?, schema_version?, companies?, opportunities?, contacts? }` (≤ 2 MB; ≤ 500 opportunities, 1000 companies, 1000 contacts). Unknown keys are ignored, so a Carrel export (which adds `stages`, `applications`, `tasks`) imports as-is.
+- Links are normalized (scheme, `www`, fragment, trailing slash and tracking parameters removed) into `source_url_normalized`. Exact link = duplicate; same title + company = possible duplicate (excluded unless the user ticks it).
+- A bare company name never gets a guessed domain (job boards rarely match the employer). Date-only deadlines mean the end of that day in the profile time zone.
+- The server parses and checks duplicates on preview and again on commit; the browser never sends the normalized payload.
