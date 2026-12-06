@@ -1,7 +1,9 @@
 # PROGRESS
 
 ## Current phase
-**Phase 03 — Core CRM workflows: built and verified 2026-12-06, waiting for owner acceptance.** Committed as af30f10; Inbox posting preview added after (uncommitted).
+**Phase 03 — Core CRM workflows: built and verified 2026-12-06, waiting for owner acceptance.** Committed as af30f10; Inbox posting preview in b8c79cf.
+
+**Identity revision 2026-12-06 (owner):** mascot is the flat amber cat from `open-bot-avatar` (MIT). Accent is walnut, not Field Notes teal and not the Clay terracotta tried the same day. See `DESIGN.md` §9.
 
 Last checkpoint: 2026-12-06 (Phase 03 complete locally; Phase 02 commit d950b3a).
 

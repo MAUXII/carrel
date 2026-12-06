@@ -8,9 +8,9 @@ export const metadata: Metadata = { title: "Create account · Carrel" }
 export default function SignUpPage() {
   return (
     <>
-      <AuthHeading title="Create your account">Free and open source. Your data stays yours.</AuthHeading>
+      <AuthHeading title="Create account">Free and open source. Your data stays yours.</AuthHeading>
       <SignUpForm />
-      <p className="mt-6 text-sm text-[var(--text-secondary-alpha)]">
+      <p className="mt-5 text-center text-sm text-[var(--text-secondary-alpha)]">
         Already have an account?{" "}
         <Link href="/sign-in" className="text-[var(--link)] underline underline-offset-4">Sign in</Link>
       </p>

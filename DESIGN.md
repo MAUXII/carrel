@@ -45,16 +45,17 @@ Style guide sections: Input, Button, Text, Color, Controls, Collapse, Overlay, I
 | opacity-4 / opacity-8 | rgba(21,21,21,.04/.08) | rgba(255,255,255,.04/.08) |
 | success / error / warning / info content | #3cbd2c / #ed2b32 / #eaab26 / #146aeb | #54c546 / #f9524e / #edb541 / #287eff |
 
-Brand accent: **Field Notes teal** (D-01), not Luma's cranberry.
+Brand accent: **walnut** (D-01, revised 2026-12-06), not Luma's cranberry and not the Clay terracotta tried the same day. Clay sat in the same orange family as the amber cat, warning gold and error red. Walnut is a desk brown: far from those three, and stronger as text. The mascot stays a separate amber.
 | Token | Light | Dark | Contrast |
 |---|---|---|---|
-| `--brand` | #0F766E | #5EC4B6 | 5.47:1 on #fff · 5.15:1 on #f8f8f8 · 8.74:1 on rgb(21,21,21) · 7.52:1 on #232323 |
-| `--brand-fg` (text on brand) | #ffffff | rgb(21,21,21) | 5.47:1 · 8.74:1 |
-| `--brand-hover` | #0C615A | #7ED0C5 | 7.31:1 · 10.19:1 |
-| `--brand-pale` | brand at 13% | brand at 13% | brand text on it 4.56:1 / 6.93:1 |
+| `--brand` | #6E4632 | #D7B39A | 8.12:1 on #fff · 7.65:1 on #f8f8f8 · 9.40:1 on rgb(21,21,21) · 8.09:1 on #232323 |
+| `--brand-fg` (text on brand) | #ffffff | rgb(21,21,21) | 8.12:1 · 9.40:1 |
+| `--brand-hover` | #583628 | #E8CBB6 | 10.64:1 · 11.87:1 |
+| `--brand-pale` | brand at 13% | brand at 13% | brand text on it 6.62:1 / 7.32:1 |
 | `--link` | = `--brand` | = `--brand` | |
+| `--mascot-body` | #F8A01C | #F8A01C | decorative; ink eyes 8.73:1. Not used as text (2.09:1 on white). |
 
-Allowed: mascot, selected-nav indicator, Calendar today marker, inline links, one `brand` button per view (e.g. Quick Add). Never: semantic states, Pipeline stages, large fills, gradients, charts, or as the only cue. Focus rings and primary buttons stay ink.
+Allowed: selected-nav indicator, Calendar today marker, inline links, one filled `brand` button per view. The mascot uses `--mascot-body`, not `--brand`. Never: semantic states, Pipeline stages, large fills, gradients, charts, or as the only cue. Focus rings and primary buttons stay ink.
 
 ### Radii
 small .25rem · default .5rem · card .75rem · large/modal 1rem. Squircle variants: small .5rem · default 1rem · card 1.5rem · modal 2rem. Buttons observed at 16px radius (medium 38px and small 30px); round variant = height/2.
@@ -116,7 +117,7 @@ Candidate uses: gooey segmented control (Pipeline views), morphing search → co
 | Component | Luma spec | Source | License | Adaptations | Reduced motion |
 |---|---|---|---|---|---|
 | `SegmentedControl` (gooey) | Button Switcher, `/style-guide/controls` | Idea: liquid-gooey "Move" effect (npm `liquid-gooey` 0.2.2, Jakubantalik/Libraries.dev). Code written from scratch. | Idea source MIT; our code AGPL-3.0 | Resting state is the exact Luma switcher (opacity-4 track, 4px gap, white slider + shadow-xs, squircle). Goo filter (feGaussianBlur 5 + alpha matrix `18 -7`) runs on an aria-hidden silhouette layer with a lead blob and a lagging trail blob, so labels stay crisp. `role=radiogroup`, roving tabindex, arrows/Home/End. | Goo layer removed; slider moves instantly. |
-| `Pebble` + `MascotLauncher` (prototype) | none (creative freedom); launcher surface = Luma menu | Original. Technique references only: jeremy-prt/bloub (MIT), DominikScholz/open-bot-avatar (MIT); no code or shapes copied. | AGPL-3.0 | Launcher: 40px button (44px on coarse pointers), menu surface (translucent bg, 16px blur, shadow-md, squircle), non-modal menu. | Still pose: no breathing, blinking, tracking or hop. |
+| `Mascot` + `MascotLauncher` | launcher surface = Luma menu | Cat geometry from `DominikScholz/open-bot-avatar` gallery (MIT, `open-bot-avatar@0.5.2`). Flat material only. Hover/click poses are ours. Not the x.ai likeness. | AGPL-3.0 (app); MIT (dependency) | Launcher: 40px button (44px on coarse pointers), menu surface (translucent bg, 16px blur, shadow-md, squircle), non-modal menu. | Still pose: no breathing, blinking, tracking, lift or hop. |
 
 Candidates rejected for adaptation: gooui (no license), danielpetho Gooey Filter on 21st.dev (no license stated; filter blurs text), Aceternity Gooey Input (license page not yet verified — revisit for the command-palette trigger in Phase 02), VengenceUI Gooey Search (MIT, but blob-and-results pattern does not fit a palette trigger).
 
@@ -153,17 +154,21 @@ Generic AI-SaaS look · arbitrary gradients · decorative stat dashboards · car
 ## 8. Accessibility baseline
 WCAG 2.2 AA contrast · visible focus on every interactive element · full keyboard paths (including drag-and-drop alternatives in Pipeline) · `prefers-reduced-motion` · `prefers-color-scheme` + manual override · touch targets ≥ 24×24 CSS px (44 preferred on mobile).
 
-## 9. Mascot: Pebble (approved 2026-12-05, D-01)
-Flat river stone (`viewBox 0 0 64 56`) with two ink-pill eyes. One token: `--mascot-body` `#5EC4B6` in both themes (ink eyes on it: 8.74:1). Ground shadow uses `--opacity-8`. The SVG is `aria-hidden`; meaning always comes from adjacent text.
+## 9. Mascot: flat amber cat (D-01 revised 2026-12-06)
+The gallery cat from `open-bot-avatar` (MIT), rendered with the package's flat material and default depth. `--mascot-body` `#F8A01C` in both themes; eyes `#151515` (8.73:1). The host is `aria-hidden`; meaning always comes from adjacent text.
+
+Pointer reactions: hover lifts and softens the eyes. At 48px and up, idle hops and a click plays one celebration turn — the body spins inside a ribbon cage (the package's `done` aura, about 4.2s) and then settles. Below 48px a click only crouches and hops, so the wordmark and the sidebar stay calm. Idle follows the pointer.
+
+The package's `thinking` and `blocked` marks are not used: they replace the body and read as an assistant. `working` and `done` are used only as object motion, always next to a stated fact. `waiting` is the empty-day lean.
 
 | Mood | Trigger (real event only) | Motion | Text shown next to it |
 |---|---|---|---|
-| `idle` | default | breathe (scale 1.015, 4 s), blink every 3–7 s, eyes follow pointer (≤2 px) | today's summary |
-| `interview` | interview within 24 h | slight lift (scale 1.045), pointer tracking | interview time and company |
-| `offer` | stage moved to Offer | one hop, smiling lower lids | "Offer received from {company}" |
-| `inbox` | agent items pending review | eyes look toward the Inbox | "{n} from {agent} in Inbox" |
-| `empty` | nothing scheduled | half-closed resting eyes, slow breathe | "Nothing scheduled today" |
+| `idle` | default | breathe, blink; hop and pointer tracking at 48px and up | today's summary |
+| `interview` | interview within 24 h | sits taller, pointer tracking | interview time and company |
+| `offer` | stage moved to Offer | repeating ribbon cage (`done`) | "Offer received from {company}" |
+| `inbox` | agent items pending review | ribbon band sweeps the body (`working`) | "{n} from {agent} in Inbox" |
+| `empty` | nothing scheduled | leans and sighs (`waiting`); wakes on hover | "Nothing scheduled today" |
 
-Rules: optional and hideable ("Hide Pebble"); local SVG and Motion only; never implies AI capability; never celebrates unconfirmed events (e.g. "applied" without confirmation). Sizes: 24, 32, 40, 64px (launcher 30px glyph in a 40px button).
+Rules: optional and hideable ("Hide mascot"); flat material only; never implies AI capability; never celebrates unconfirmed events (e.g. "applied" without confirmation). Sizes: 24, 32, 40, 64px (launcher 30px glyph in a 40px button). Reduced motion: still pose, no hop, no ribbons.
 
-References: `jeremy-prt/bloub` (MIT; recreation of the x.ai avatar — reuse technique only, not its likeness) and `DominikScholz/open-bot-avatar` (MIT; JSON spec + renderer). Requirements: original design, optional, local animation only (blink, idle, cursor tracking, contextual reactions), keyboard accessible, reduced-motion still state, never implies AI capabilities that do not exist.
+The silhouette is the MIT gallery cat, not an original shape and not the x.ai bot. The short hop and the hover lift are local (`src/components/mascot/poses.ts`). The ribbon auras are the package's own `working` and `done` states.

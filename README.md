@@ -1,14 +1,14 @@
 <div align="center">
 
-  <img src="./.github/assets/pebble.svg" alt="Carrel" width="80">
+  <img src="./.github/assets/cat.svg" alt="Carrel" width="80">
 
   <h1>Carrel</h1>
 
   <p>An open-source career CRM: track jobs, applications, companies and contacts in one place.</p>
 
   <p>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-5ec4b6" alt="AGPL-3.0 license"></a>
-    <img src="https://img.shields.io/badge/status-early%20development-5ec4b6" alt="Status: early development">
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-6E4632" alt="AGPL-3.0 license"></a>
+    <img src="https://img.shields.io/badge/status-early%20development-6E4632" alt="Status: early development">
   </p>
 
   <p>

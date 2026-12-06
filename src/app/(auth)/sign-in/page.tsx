@@ -22,7 +22,7 @@ export default function SignInPage({ searchParams }: { searchParams: SearchParam
       <Suspense fallback={<SignInForm />}>
         <SignInWithParams searchParams={searchParams} />
       </Suspense>
-      <p className="mt-6 text-sm text-[var(--text-secondary-alpha)]">
+      <p className="mt-5 text-center text-sm text-[var(--text-secondary-alpha)]">
         New to Carrel?{" "}
         <Link href="/sign-up" className="text-[var(--link)] underline underline-offset-4">Create an account</Link>
       </p>

@@ -75,7 +75,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 const shadows = ["xs", "sm", "md", "lg", "xl", "modal"] as const
 const swatches = [
-  ["Brand (Field Notes)", "--brand"],
+  ["Brand (Walnut)", "--brand"],
   ["Text primary", "--text-primary"],
   ["Text secondary α", "--text-secondary-alpha"],
   ["Text tertiary α", "--text-tertiary-alpha"],
@@ -107,8 +107,9 @@ export function DesignGallery() {
           <p className="text-sm font-medium text-[var(--text-muted)]">Carrel · Phase 01</p>
           <h1 className="text-3xl font-semibold">Design system</h1>
           <p className="max-w-[36rem] text-md text-[var(--text-secondary-alpha)]">
-            Primitives adapted to Luma Style Guide component specifications. Accent: Field Notes teal, used
-            sparingly for links, the selected-nav marker, today, the mascot and one brand action per view.
+            Primitives adapted to Luma Style Guide component specifications. Accent: walnut, used
+            sparingly for links, the selected-nav marker, today and one brand action per view.
+            The mascot is amber.
           </p>
         </div>
         {mounted ? (

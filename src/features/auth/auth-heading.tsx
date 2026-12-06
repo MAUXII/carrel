@@ -1,8 +1,8 @@
 export function AuthHeading({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="mb-6 flex flex-col gap-1.5">
-      <h1 className="text-2xl font-semibold">{title}</h1>
-      {children ? <p className="text-md text-[var(--text-secondary-alpha)]">{children}</p> : null}
+    <div className="mb-10 flex flex-col gap-3">
+      <h1 className="text-4xl font-semibold tracking-tight md:text-5xl">{title}</h1>
+      {children ? <p className="text-base text-[var(--text-muted)]">{children}</p> : null}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
 import { Card } from "@/components/ui/card"
-import { Pebble } from "@/components/mascot/pebble"
+import { Mascot } from "@/components/mascot/mascot"
 import { PageHeader } from "@/features/shell/page-header"
 import { PipelineView } from "@/features/pipeline/pipeline-view"
 import { QuickAddButton } from "@/features/inbox/quick-add-button"
@@ -31,7 +31,7 @@ async function PipelineContent() {
     return (
       <div className="flex flex-col gap-4">
         <Card className="flex flex-wrap items-center gap-4">
-          <Pebble size={40} mood="empty" />
+          <Mascot size={40} mood="empty" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <p className="text-md font-medium">No applications yet</p>
             <p className="text-sm text-[var(--text-muted)]">Move a job from your Inbox, or add one now and move it from there.</p>

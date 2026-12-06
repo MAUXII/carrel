@@ -4,7 +4,7 @@ import { Suspense } from "react"
 import { Plus } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Pebble } from "@/components/mascot/pebble"
+import { Mascot } from "@/components/mascot/mascot"
 import { PageContainer, PageHeader } from "@/features/shell/page-header"
 import { requireUser } from "@/server/auth"
 import { listCompanies } from "@/server/services/directory"
@@ -36,7 +36,7 @@ async function CompaniesContent() {
   if (!companies.length) {
     return (
       <Card className="flex items-center gap-4">
-        <Pebble size={40} mood="empty" />
+        <Mascot size={40} mood="empty" />
         <div className="flex flex-col gap-0.5">
           <p className="text-md font-medium">No companies yet</p>
           <p className="text-sm text-[var(--text-muted)]">They are created when you add or import jobs, or you can add one now.</p>

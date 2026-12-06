@@ -1,12 +1,12 @@
 import Link from "next/link"
-import { Pebble } from "@/components/mascot/pebble"
+import { Mascot } from "@/components/mascot/mascot"
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-secondary)]">
       <header className="px-5 py-5 md:px-8">
         <Link href="/sign-in" className="inline-flex items-center gap-2 text-md font-semibold">
-          <Pebble size={28} />
+          <Mascot size={28} />
           Carrel
         </Link>
       </header>

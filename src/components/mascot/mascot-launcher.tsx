@@ -3,7 +3,7 @@
 import * as React from "react"
 import { BookOpen, Bot, EyeOff, FileJson, Keyboard, Plus } from "lucide-react"
 import { toast } from "sonner"
-import { Pebble } from "./pebble"
+import { Mascot } from "./mascot"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 
 /**
- * Floating Pebble launcher (prototype). 40px button (44px on touch) that opens a quick menu.
+ * Floating mascot launcher (prototype). 40px button (44px on touch) that opens a quick menu.
  * Surface = Luma menu (translucent bg, 16px blur, shadow-md, squircle).
  * Honest by design: every action is conventional software (no "Ask AI").
  * Actions are stubs in Phase 01; they toast instead of navigating.
@@ -34,7 +34,7 @@ export function MascotLauncher() {
           aria-label="Open quick menu"
           className="squircle grid size-10 place-content-center rounded-[var(--r)] bg-[var(--bg-menu)] shadow-md backdrop-blur-[16px] transition-transform duration-300 ease-bounce pointer-coarse:size-11 hover:-translate-y-0.5 data-[state=open]:scale-95"
         >
-          <Pebble size={30} />
+          <Mascot size={30} />
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="end" className="w-64">
           <DropdownMenuLabel>Quick actions</DropdownMenuLabel>
@@ -56,7 +56,7 @@ export function MascotLauncher() {
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setHidden(true)}>
-            <EyeOff /> Hide Pebble
+            <EyeOff /> Hide mascot
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

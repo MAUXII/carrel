@@ -7,8 +7,10 @@
 /*
  * Carrel design tokens.
  * Values derived from the Luma Style Guide computed styles (see DESIGN.md §3).
- * Brand accent: "Field Notes" teal (D-01). Used sparingly: mascot, selected nav, Calendar today marker,
- * inline links, one brand button per view. Never for semantic states, stages, large fills, gradients or charts.
+ * Brand accent: walnut (D-01, revised 2026-12-06). A desk brown, used sparingly for the
+ * selected nav, the Calendar today marker, inline links and one brand button per view.
+ * The mascot stays amber (`--mascot-body`): a ginger cat, not a second orange in the chrome.
+ * Never for semantic states, stages, large fills, gradients or charts.
  */
 
 :root {
@@ -71,14 +73,14 @@
   /* AA adaptation for white text on solid error buttons (Luma #ed2b32 / #f9524e are < 4.5:1) */
   --error-solid: #c4161d;
 
-  /* Brand accent — Field Notes teal. Contrast: 5.47:1 on #fff, 5.15:1 on #f8f8f8, 4.56:1 on --brand-pale. */
-  --brand: #0f766e;
+  /* Brand accent — walnut. White on #6E4632 is 8.12:1; on #f8f8f8 the brand text is 7.65:1. */
+  --brand: #6e4632;
   --brand-fg: #ffffff;
-  --brand-hover: #0c615a;
+  --brand-hover: #583628;
   --brand-pale: color-mix(in srgb, var(--brand) 13%, transparent);
   --link: var(--brand);
-  /* Pebble mascot body (decorative). Ink eyes on it: 8.74:1. Same in both themes. */
-  --mascot-body: #5ec4b6;
+  /* Cat body (decorative). Ink eyes on #f8a01c: 8.73:1. Same in both themes. Not a text color. */
+  --mascot-body: #f8a01c;
 
   /* Controls */
   --button-primary-bg: var(--gray-90);
@@ -190,9 +192,10 @@
   --warning-text: #f2c461;
   --info-text: #6aa6ff;
 
-  --brand: #5ec4b6;
+  /* #D7B39A on rgb(21,21,21) is 9.40:1. White on this accent fails, so the label stays ink. */
+  --brand: #d7b39a;
   --brand-fg: rgb(21 21 21);
-  --brand-hover: #7ed0c5;
+  --brand-hover: #e8cbb6;
 
   --button-primary-bg: #ffffff;
   --button-primary-fg: var(--ink);

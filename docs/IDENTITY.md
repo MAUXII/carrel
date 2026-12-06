@@ -1,4 +1,4 @@
-> **Decision 2026-12-05 (D-01):** name **Carrel**, direction **A · Field Notes**, mascot **Pebble**. Implemented in `src/components/mascot/pebble.tsx`; live at `/design/identity`.
+> **Decision 2026-12-06 (D-01 revised):** name **Carrel**, accent **walnut** (#6E4632 / #D7B39A), mascot a flat amber cat. Clay was the same-day choice and was replaced because terracotta, the ginger cat, warning and error were one orange family. Implemented in `src/components/mascot/mascot.tsx`; live at `/design/identity`. The 2026-12-05 choice was A · Field Notes + Pebble. The options below are the record of that earlier pass.
 
 # Identity options (Phase 01)
 

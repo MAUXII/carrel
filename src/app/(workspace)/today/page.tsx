@@ -4,7 +4,7 @@ import { Suspense } from "react"
 import { ArrowRight, CalendarClock, CircleCheck, Inbox } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Pebble } from "@/components/mascot/pebble"
+import { Mascot } from "@/components/mascot/mascot"
 import { PageContainer, PageHeader } from "@/features/shell/page-header"
 import { AddTaskForm } from "@/features/today/add-task-form"
 import { TaskList } from "@/features/today/task-list"
@@ -197,7 +197,7 @@ function EmptyState({
 }) {
   return (
     <div className="flex items-center gap-4 py-3">
-      {mood ? <Pebble size={40} mood={mood} /> : icon ? <CircleCheck className="size-5 shrink-0 text-[var(--text-tertiary-alpha)]" aria-hidden="true" /> : null}
+      {mood ? <Mascot size={40} mood={mood} /> : icon ? <CircleCheck className="size-5 shrink-0 text-[var(--text-tertiary-alpha)]" aria-hidden="true" /> : null}
       <div className="flex flex-col gap-0.5">
         <p className="text-md font-medium">{title}</p>
         <p className="text-sm text-[var(--text-muted)]">{body}</p>

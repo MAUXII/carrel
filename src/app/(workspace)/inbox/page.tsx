@@ -4,7 +4,7 @@ import { Suspense } from "react"
 import { Upload } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { buttonVariants } from "@/components/ui/button"
-import { Pebble } from "@/components/mascot/pebble"
+import { Mascot } from "@/components/mascot/mascot"
 import { PageContainer, PageHeader } from "@/features/shell/page-header"
 import { InboxList } from "@/features/inbox/inbox-list"
 import { QuickAddButton } from "@/features/inbox/quick-add-button"
@@ -49,7 +49,7 @@ async function InboxContent() {
           <InboxList items={items} timeZone={profile?.timezone ?? "UTC"} />
         ) : (
           <div className="flex items-center gap-4 py-3">
-            <Pebble size={40} mood="empty" />
+            <Mascot size={40} mood="empty" />
             <div className="flex flex-col gap-0.5">
               <p className="text-md font-medium">Nothing to review</p>
               <p className="text-sm text-[var(--text-muted)]">Add a job you found, or import a JSON file from your assistant.</p>

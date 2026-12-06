@@ -8,6 +8,7 @@ function Field({
   htmlFor,
   error,
   description,
+  hideLabel = false,
   className,
   children,
 }: {
@@ -15,6 +16,7 @@ function Field({
   htmlFor: string
   error?: string
   description?: string
+  hideLabel?: boolean
   className?: string
   children: React.ReactNode
 }) {
@@ -22,7 +24,7 @@ function Field({
   const errId = error ? `${htmlFor}-error` : undefined
   return (
     <div data-slot="field" className={cn("flex flex-col gap-1.5", className)}>
-      <Label htmlFor={htmlFor}>{label}</Label>
+      <Label htmlFor={htmlFor} className={hideLabel ? "sr-only" : undefined}>{label}</Label>
       {React.isValidElement(children)
         ? React.cloneElement(children as React.ReactElement<Record<string, unknown>>, {
             "aria-invalid": error ? true : undefined,
