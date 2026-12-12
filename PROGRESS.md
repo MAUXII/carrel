@@ -1,11 +1,35 @@
 # PROGRESS
 
 ## Current phase
-**Phase 03 — Core CRM workflows: built and verified 2026-12-06, waiting for owner acceptance.** Committed as af30f10; Inbox posting preview in b8c79cf.
+**Phase 06 — Release: accepted by the owner 2026-12-07.** No phase is authorized after it; launch steps wait for the owner (D-17, D-22). Authorized 2026-12-06 with D-20, D-21 and D-22. Database step done: `phase06_delete_account` applied and every pgTAP suite green; `.mcp.json` is back to read-only. Do not reopen Phase 05. Do not change DNS or Vercel Authentication (D-17).
+
+## Phase 06 — accepted (built 2026-12-06, accepted 2026-12-07)
+- Landing page at `/` (signed-out; signed-in users still go to /today). Static.
+- Demo (D-21): `/demo`, `/demo/inbox`, `/demo/pipeline`, `/demo/calendar`. Fixed fictional data (`src/features/demo/data.ts`), no account, no database. Inbox decisions change only page state. Static.
+- Onboarding: Today shows a Get started card with four steps derived from real rows (time zone not UTC, a job, an application, a live calendar feed). Hide sets an httpOnly cookie. No migration.
+- Account deletion (D-20): Settings → Your data → Delete account, confirmed by typing "delete my account". The server action removes the user's files with the Storage API, then calls `delete_my_account()` (`SECURITY DEFINER`, only `auth.uid()`, refuses while files remain), then signs out and shows `/account-deleted`. Migration `20261206001300_phase06_delete_account.sql` and pgTAP `supabase/tests/rls_phase06.test.sql` (10 tests). Applied 2026-12-06 to `vdmwjbjdknifgqhrxode` only, through a temporary read-write MCP the owner approved; `.mcp.json` is back to `read_only=true`. The file was renumbered from `001200` to `001300` because `001200` was already `phase05_contacts_list`.
+- Security review: `SUPABASE_SECRET_KEY` was unused by the app; removed from `.env.example` and the docs (the owner's `.env.local` was not touched). Security headers on every route: CSP without nonces (keeps static shells; `connect-src` and `form-action` limited to the Supabase project and GitHub), `frame-ancestors 'none'`, `X-Frame-Options DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`. Every server action checks the session (onboarding hide only sets a cookie). `pnpm audit --prod`: no known vulnerabilities. Production build checked: no CSP violations on the main screens; uploads and GitHub sign-in redirect still work.
+- Accessibility audit: `e2e/a11y.spec.ts` runs axe (serious/critical) and an overflow check on every screen, signed in and out, light and dark, desktop and mobile. Fixed: Pipeline board scroller not keyboard-focusable; "or" divider on sign-in/sign-up below AA contrast.
+- Docs: `docs/SELF_HOSTING.md`, `docs/FREE_TIER.md` (limits checked 2026-12-06 on supabase.com and vercel.com), `CHANGELOG.md` (0.1.0 unreleased), README rewritten around them (Marquee validator 0/0).
+- Tests: Playwright adds a `mobile` project (Pixel 7). Full suite 49/49 on dev (desktop + mobile). CRM suite 37/37 over three repeats against `next start`. Vitest 74/74. `tsc`, `eslint`, `pnpm build` pass. Test fixes: hard-coded `localhost:3000` replaced by the page origin; J3 waits for toasts to leave before axe (fading toast read as low contrast).
+- pgTAP on 2026-12-06, all rolled back, no leftover test users: Phase 02 111/111, Phase 03 55/55, Phase 04 16/16, Phase 06 10/10. Phase 05 was not re-run (31/31 after its last migration; nothing in Phase 06 touches its tables). Test drift fixed: since `phase05_column_privileges`, `authenticated` cannot insert `opportunities.id` or `activity_events.id`, so the Phase 02, 03 and 04 suites now let the database generate those ids and keep them in a `scratch` temp table.
+- Supabase advisors on 2026-12-06. Security: `agent_dispatch`, `calendar_feed` and `delete_my_account` are `SECURITY DEFINER` and callable through the API. That is by design: the first two check a token hash (D-07, Phase 04), the third only acts on `auth.uid()`. Leaked password protection (HaveIBeenPwned) is off; it is a paid-plan feature, so it stays off at zero cost. Performance: info only (9 unindexed foreign keys, 5 unused indexes on an almost empty database); left as is.
+- Not done, by D-22: live ICS subscribe in Google, Apple and Outlook; fresh self-host from the README on an empty Supabase project. Both happen with the public-deploy approval. D-06 custom SMTP is still open.
+
+## Phase 05 — External assistants (built 2026-12-06)
+Do not add assistant endpoints unless the owner asks. Owner moved the live calendar subscribe to Phase 06 (D-16).
+
+Phase 04 checks that are done: ICS parses with `ical.js` (RFC 5545), DST and cross-timezone helpers in `src/lib/dates.test.ts`, revoked and unknown feed tokens return 404, pgTAP denies cross-tenant document reads, J3 passes in Playwright (13 tests on 2026-12-06). Not done, by D-16: a live subscribe in Google, Apple and Outlook.
+
+Assistant path so far: Settings → Assistants creates a token (hash only). `POST /api/v1/opportunities` and MCP `submit_opportunity` add an Inbox item for approval. `GET /api/v1/opportunities` and MCP `list_opportunities` need `opportunities:read` and return that Inbox (up to 50, no posting text). `GET /api/v1/applications` and MCP `list_applications` need `applications:read` and return the live Pipeline (up to 50; title, company, stage and link; no notes). `GET /api/v1/calendar` and MCP `list_calendar` need `calendar:read` and return interviews, open tasks and deadlines from the past week through the next 90 days (no meeting link, place or notes). `GET /api/v1/contacts` and MCP `list_contacts` need `contacts:read` and return up to 50 people (name, role, company and related jobs; no email, phone, link or notes). `GET /api/v1/profile` and MCP `read_profile` need `profile:read`. Missing scope is 403, a replay is idempotent, the 61st call in a minute is 429. `agent_dispatch()` is the database boundary (D-07). Database applied to `vdmwjbjdknifgqhrxode` only: `phase05_schema`, `phase05_rls`, `phase05_dispatch_retry`, `phase05_column_privileges`, `phase05_inbox_list`, `phase05_pipeline_list`, `phase05_calendar_list`, `phase05_contacts_list`. pgTAP `supabase/tests/rls_phase05.test.sql` 31/31, rolled back, no leftover test users. Playwright: J4 passed (`e2e/agents.spec.ts`) and the CRM suite stayed green (13). Grok itself has not been run; browser and JSON import are the accepted fallback, and no template repo is published (D-18). Stored scopes with no endpoint stay that way (D-19): `applications:write`, `applications:confirm_applied`, `contacts:write`, `documents:read`, `tasks:write`. See `docs/ASSISTANTS.md`. After Phase 06 the owner wants a public subdomain of `maumau.dev` (candidate `carrel.maumau.dev`, hostname not locked). DNS at Hostinger, app stays on Vercel. Not a launch approval (D-17).
+
+Database applied 2026-12-06 to `vdmwjbjdknifgqhrxode` only: `phase04_schema` and `phase04_rls`. pgTAP `supabase/tests/rls_phase04.test.sql` 16/16, rolled back, no leftover test users. Project `.mcp.json` stays read-only.
+
+J3 in the app: schedule an interview with an interviewer and a prep line, attach a document, see the event on Calendar (week and month) and Today, save interview notes, mark it done, move the stage. The application and the interview brief print the interviewer name, those notes and the document sent. The public feed is `text/calendar`, parses with `ical.js` 2.2.1 (MPL-2.0, dev dependency, RFC 5545), hides the meeting link unless details are on, and a revoked or unknown token returns 404. A signed-out request for one event's `.ics` redirects to sign-in. On localhost the settings card shows `http://localhost:<port>/cal/<token>.ics` (the request host, so Apple Calendar and the Outlook app on this computer can subscribe while `pnpm dev` is running). The Google Calendar button stays hidden for localhost, `.local` and `*.vercel.app`. Document files upload from the browser straight into the private bucket (the 50 MB cap is not cut by the 3 MB server-action limit); the download is a 60-second signed URL, and a signed-out request redirects to sign-in. Playwright desktop suite passed on 2026-12-06 (13 tests). Live subscribe in Google, Apple and Outlook is deferred to Phase 06 (D-16): Vercel Authentication has no path exception, so calendar servers cannot fetch the preview URL until the owner approves a public host.
 
 **Identity revision 2026-12-06 (owner):** mascot is the flat amber cat from `open-bot-avatar` (MIT). Accent is walnut, not Field Notes teal and not the Clay terracotta tried the same day. See `DESIGN.md` §9.
 
-Last checkpoint: 2026-12-06 (Phase 03 complete locally; Phase 02 commit d950b3a).
+Last checkpoint: 2026-12-06 (Phase 06 built locally; Phases 03 to 06 not committed beyond 65accf0).
 
 ## Phase 03 — built, pending acceptance (2026-12-06)
 Authorized 2026-12-06. Owner choices: migrations via temporary read-write MCP (D-13 extended), J2 partial now (D-14), one Inbox for every source (D-04), E2E on the current project with a dedicated test user (D-15).
@@ -79,13 +103,12 @@ Authorized 2026-12-06. Owner choices: migrations via temporary read-write MCP (D
 - Aceternity Gooey Input license not verified (candidate for the command-palette trigger).
 
 ## Decisions pending
-D-01: formal trademark/domain check for "Carrel" pending before public launch. D-04, D-06 (before any deploy for others), D-07, D-08 in `docs/DECISIONS.md`.
+D-01: trademark and domain check for "Carrel" before public launch. D-06: custom SMTP before anyone other than the owner signs up. D-17: public host is noted, not a launch approval.
 
 ## Next actions
-1. Owner reviews and accepts Phase 03 (run `pnpm dev`, or `pnpm exec playwright test`).
-2. Commit Phase 03 when the owner asks.
-3. Re-run the Phase 02 pgTAP suite in the next read-write session.
-4. Owner may turn Windows Developer Mode back off (only needed for the dropped OpenNext build).
+1. Owner reconnects the Supabase MCP so it loads `read_only=true` again.
+2. Launch steps, only when the owner says so (D-17, D-22): custom SMTP (D-06), trademark check (D-01), hostname, DNS at Hostinger, Vercel Authentication off for that domain only, `NEXT_PUBLIC_APP_URL` and Supabase redirects, live ICS subscribe in Google, Apple and Outlook, fresh self-host test.
+3. Commit when the owner asks (Phases 03 to 06 are still uncommitted beyond 65accf0).
 
 ## Phase 00 — completed (2026-12-03)
 Docs, research, architecture, data model draft, 7 project subagents, `founder-mode` skill, MCP config (Playwright, shadcn, Supabase), `git init`.

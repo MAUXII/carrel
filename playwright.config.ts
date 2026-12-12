@@ -29,6 +29,12 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/p3.json" },
       dependencies: ["setup"],
     },
+    {
+      // Same suite on a phone-sized touch device (Chromium, so one browser install covers both).
+      name: "mobile",
+      use: { ...devices["Pixel 7"], storageState: "e2e/.auth/p3.json" },
+      dependencies: ["setup"],
+    },
   ],
   webServer: process.env.E2E_BASE_URL
     ? undefined

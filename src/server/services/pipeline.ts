@@ -1,7 +1,7 @@
 import "server-only"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
-import { check, DbError, logActivity, one, required } from "./db"
+import { check, DbError, logActivity, missingRelation, one, required } from "./db"
 
 export const STAGE_KINDS = ["active", "applied", "interviewing", "offer", "closed_won", "closed_lost"] as const
 export type StageKind = (typeof STAGE_KINDS)[number]
@@ -162,6 +162,20 @@ export type ApplicationDetail = {
   snapshots: { id: string; captured_at: string; content_text: string; source_url: string | null }[]
   tasks: { id: string; kind: string; title: string; due_at: string | null; all_day: boolean; completed_at: string | null }[]
   contacts: { contact_id: string; role: string | null; full_name: string; contact_role: string | null; email: string | null }[]
+  interviews: {
+    id: string
+    title: string
+    kind: string
+    starts_at: string
+    ends_at: string
+    timezone: string
+    location: string | null
+    meeting_url: string | null
+    status: string
+    outcome_md: string | null
+    participants: string[]
+  }[]
+  documents: { document_id: string; role: string; title: string; kind: string }[]
   events: { id: string; actor_type: string; action: string; changes: Record<string, unknown>; created_at: string }[]
 }
 
@@ -179,7 +193,7 @@ export async function getApplication(id: string): Promise<ApplicationDetail | nu
   )
   if (!app) return null
   const opp = one(app.opportunity)!
-  const [snapshots, tasks, links, events] = await Promise.all([
+  const [snapshots, tasks, links, events, interviews, attachments] = await Promise.all([
     db
       .from("job_snapshots")
       .select("id, captured_at, content_text, source_url")
@@ -199,6 +213,16 @@ export async function getApplication(id: string): Promise<ApplicationDetail | nu
       .in("subject_id", [id, opp.id])
       .order("created_at", { ascending: false })
       .limit(100),
+    db
+      .from("interviews")
+      .select("id, title, kind, starts_at, ends_at, timezone, location, meeting_url, status, outcome_md, participants:interview_participants(contact:contacts(full_name))")
+      .eq("application_id", id)
+      .order("starts_at", { ascending: true })
+      .limit(50),
+    db
+      .from("application_documents")
+      .select("document_id, role, document:documents(title, kind)")
+      .eq("application_id", id),
   ])
   return {
     ...app,
@@ -213,6 +237,28 @@ export async function getApplication(id: string): Promise<ApplicationDetail | nu
     contacts: (check("application_contacts.select", links) ?? []).map((l) => {
       const c = one(l.contact)!
       return { contact_id: l.contact_id, role: l.role, full_name: c.full_name, contact_role: c.role, email: c.email }
+    }),
+    interviews: missingRelation(interviews.error)
+      ? []
+      : (check("interviews.select", interviews) ?? []).map((row) => {
+          const people = (row.participants ?? []) as { contact: { full_name: string } | { full_name: string }[] | null }[]
+          return {
+            id: row.id,
+            title: row.title,
+            kind: row.kind,
+            starts_at: row.starts_at,
+            ends_at: row.ends_at,
+            timezone: row.timezone,
+            location: row.location,
+            meeting_url: row.meeting_url,
+            status: row.status,
+            outcome_md: row.outcome_md,
+            participants: people.map((person) => one(person.contact)?.full_name).filter((name): name is string => Boolean(name)),
+          }
+        }),
+    documents: missingRelation(attachments.error) ? [] : (check("application_documents.select", attachments) ?? []).map((row) => {
+      const doc = one(row.document)!
+      return { document_id: row.document_id, role: row.role, title: doc.title, kind: doc.kind }
     }),
     events: check("activity_events.select", events) ?? [],
   } as ApplicationDetail

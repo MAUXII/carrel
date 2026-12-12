@@ -22,27 +22,28 @@
 
 ## Run it locally
 
-You need Node.js, pnpm 10 and a Supabase project of your own.
+You need Node.js 22, pnpm 10 and a free Supabase project of your own.
 
 ```bash
 pnpm install
-cp .env.example .env.local   # fill in your Supabase URL and keys
+cp .env.example .env.local   # your Supabase URL and publishable key
 pnpm dev
 ```
 
-Apply the SQL in [`supabase/migrations`](./supabase/migrations) to your Supabase project, in file order, before you sign in. Open http://localhost:3000.
+Before you sign in, run the SQL files in [`supabase/migrations`](./supabase/migrations) in your Supabase project, in file order. The full guide, including Auth settings, email and deployment, is in [docs/SELF_HOSTING.md](./docs/SELF_HOSTING.md). Free-plan limits are in [docs/FREE_TIER.md](./docs/FREE_TIER.md).
 
-The secret key in `.env.local` is server-only. Never expose it to the browser or commit it.
+Want to look first? Run `pnpm dev` and open http://localhost:3000/demo: fictional data, no account.
 
-## What works today
+## What it does
 
-- **Inbox.** Save a job with Quick Add (also from `Ctrl+K`) or import a JSON file. Duplicate links are detected. Read the saved posting text, then move the job to the Pipeline or dismiss it.
-- **Pipeline.** A board and a list with stages you can rename, add and reorder. Cards move by drag and drop, by keyboard, or with a Move to menu. Moving a card to Applied asks for the date you applied and offers a follow-up task.
-- **Application workspace.** Notes, a frozen Job Snapshot of the posting, tasks and linked contacts.
-- **Companies and contacts.** Plain records you can link to applications.
-- **Search and export.** Find jobs, companies and contacts from the command palette. Export everything as JSON or CSV; the JSON export imports back without loss.
+- **Today.** What is due, how applications are moving, which interviews are coming and which jobs need attention. New accounts get a short Get started list.
+- **Inbox.** Save a job with Quick Add (also from `Ctrl+K`), import JSON, or receive it from your assistant. Duplicate links are caught. Read the saved posting, then move the job to the Pipeline or dismiss it.
+- **Pipeline.** Board and list with stages you control. Cards move by drag and drop, by keyboard, or with a Move to menu. Applied always asks for the date you applied.
+- **Calendar and documents.** Interviews, tasks and deadlines in agenda, week and month views, with a private feed for Google, Apple or Outlook Calendar. Resumes and letters in private storage.
+- **Assistants.** Scoped, revocable tokens for REST and MCP. Assistants send jobs to your Inbox; you approve them. See [docs/ASSISTANTS.md](./docs/ASSISTANTS.md).
+- **Your data.** Export everything as JSON or CSV, or delete your account and all of its data.
 
-Carrel is fully useful by hand. Planned work, including access for your own external AI assistant, is in the [roadmap](./docs/ROADMAP.md).
+Carrel is fully useful by hand and runs no AI of its own. Changes are listed in [CHANGELOG.md](./CHANGELOG.md).
 
 ## Scripts
 
@@ -65,6 +66,9 @@ Next.js (App Router), React, TypeScript, Tailwind CSS, Supabase (Postgres with r
 - [DESIGN.md](./DESIGN.md): design tokens and component rules
 - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md): modules, layers and deployment
 - [docs/DATA_MODEL.md](./docs/DATA_MODEL.md): schema and security
+- [docs/SELF_HOSTING.md](./docs/SELF_HOSTING.md): run your own instance
+- [docs/FREE_TIER.md](./docs/FREE_TIER.md): free-plan limits and safeguards
+- [docs/ASSISTANTS.md](./docs/ASSISTANTS.md): REST and MCP for your own assistant
 - [docs/DECISIONS.md](./docs/DECISIONS.md): decision log
 
 ## License

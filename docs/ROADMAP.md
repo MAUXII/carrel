@@ -8,7 +8,7 @@ Each phase ends with a checkpoint in `PROGRESS.md` and explicit user approval. "
 3. Bring the JSON import schema forward to Phase 03 (Inbox needs it anyway); REST/MCP stay in Phase 05.
 4. Write the data export early (Phase 03) because Supabase Free has no backups.
 
-## Phase 00 — Foundation (current)
+## Phase 00 — Foundation
 Research, architecture, data model draft, agents, Founder Mode, docs, Supabase provisioning (if authorized).
 **Accept when:** docs exist and are consistent; agents and skill load; decisions and blockers listed; user approves Phase 01.
 
@@ -32,12 +32,12 @@ Inbox (manual Quick Add, JSON import preview/dedupe/commit), Pipeline (kanban wi
 
 ## Phase 04 — Calendar, interviews, tasks, documents
 Calendar (Agenda/Week/Month), interviews with timezone handling, tasks and follow-ups, ICS feed + per-event .ics + add-to-calendar links, documents in private storage with per-application versions, Interview Brief.
-**Accept when:** ICS validates (RFC 5545 validator) and subscribes in Google, Apple and Outlook; DST and cross-timezone tests pass; revoked feed returns 404; document access denied cross-tenant; J3 passes.
+**Accept when:** ICS validates (RFC 5545 validator) and subscribes in Google, Apple and Outlook; DST and cross-timezone tests pass; revoked feed returns 404; document access denied cross-tenant; J3 passes. Owner decision D-16 (2026-12-06): the live subscribe in Google, Apple and Outlook is checked in Phase 06, because it needs a public host. The other checks are done.
 
 ## Phase 05 — External assistants
 Connections settings, agent grants, REST v1, MCP endpoint, idempotency, rate limits, audit log, approval flow in Inbox, public JSON schema, Grok assistant template (separate repo, MIT), integration docs.
-**Accept when:** J4 passes with a real MCP client and a REST client; scope violations return 403; replayed writes are idempotent; rate limit returns 429; Grok template tested end to end before it is advertised (browser/JSON fallback documented otherwise).
+**Accept when:** J4 passes with a real MCP client and a REST client; scope violations return 403; replayed writes are idempotent; rate limit returns 429; Grok template tested end to end before it is advertised (browser/JSON fallback documented otherwise). Built 2026-12-06, pending the owner's look: J4, 403, replay and 429 passed. The Grok clause is the documented fallback (D-18). Stored scopes with no route stay unused (D-19).
 
 ## Phase 06 — Release
 Onboarding, demo mode, landing page, account deletion, self-hosting guide, security review, visual refinement, accessibility audit, release notes.
-**Accept when:** fresh self-host from README succeeds; full Playwright suite green on desktop + mobile; no serious axe issues; free-tier safeguards documented; user approves public deploy.
+**Accept when:** fresh self-host from README succeeds; full Playwright suite green on desktop + mobile; no serious axe issues; free-tier safeguards documented; the ICS feed subscribes in Google, Apple and Outlook (D-16); user approves public deploy.

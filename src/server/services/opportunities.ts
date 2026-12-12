@@ -15,6 +15,7 @@ export type InboxItem = {
   deadline_at: string | null
   created_at: string
   company: { id: string; name: string } | null
+  grant_name: string | null
   /** True when a Job Snapshot exists; the text loads on demand (it can be up to 200k characters). */
   has_snapshot: boolean
 }
@@ -27,15 +28,16 @@ export async function listInbox(): Promise<InboxItem[]> {
     await db
       .from("opportunities")
       .select(
-        "id, title, source, source_url, location, work_mode, deadline_at, created_at, company:companies(id, name), job_snapshots(count)",
+        "id, title, source, source_url, location, work_mode, deadline_at, created_at, company:companies(id, name), grant:agent_grants!submitted_by_grant_id(name), job_snapshots(count)",
       )
       .eq("status", "pending_review")
       .order("created_at", { ascending: false })
       .limit(500),
   )
-  return (rows ?? []).map(({ job_snapshots, ...r }) => ({
+  return (rows ?? []).map(({ job_snapshots, grant, ...r }) => ({
     ...r,
     company: one(r.company),
+    grant_name: one(grant)?.name ?? null,
     has_snapshot: (one(job_snapshots as { count: number }[])?.count ?? 0) > 0,
   })) as InboxItem[]
 }

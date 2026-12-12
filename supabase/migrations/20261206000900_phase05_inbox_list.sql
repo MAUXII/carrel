@@ -1,0 +1,281 @@
+-- Carrel · Phase 05 · assistant can list the Inbox it writes to.
+create or replace function public.agent_dispatch(
+  p_token_hash text,
+  p_idempotency_key text,
+  p_request_hash text,
+  p_op text,
+  p_input jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_grant     uuid;
+  v_user      uuid;
+  v_name      text;
+  v_scopes    text[];
+  v_revoked   timestamptz;
+  v_expires   timestamptz;
+  v_required  text;
+  v_window    timestamptz;
+  v_count     integer;
+  v_retry     integer;
+  v_hash      text;
+  v_stored    jsonb;
+  v_title     text;
+  v_url       text;
+  v_norm      text;
+  v_company_name text;
+  v_company   uuid;
+  v_location  text;
+  v_work_mode text;
+  v_description text;
+  v_opp       uuid;
+  v_existing_title text;
+  v_existing_status text;
+  v_response  jsonb;
+  v_profile   record;
+begin
+  if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$' then
+    return jsonb_build_object('ok', false, 'status', 401, 'error', 'unauthorized');
+  end if;
+
+  select g.id, g.user_id, g.name, g.scopes, g.revoked_at, g.expires_at
+    into v_grant, v_user, v_name, v_scopes, v_revoked, v_expires
+  from public.agent_grants g
+  where g.token_hash = pg_catalog.decode(p_token_hash, 'hex')
+  for update;
+
+  if not found
+     or v_revoked is not null
+     or (v_expires is not null and v_expires <= pg_catalog.clock_timestamp()) then
+    return jsonb_build_object('ok', false, 'status', 401, 'error', 'unauthorized');
+  end if;
+
+  update public.agent_grants
+    set last_used_at = pg_catalog.clock_timestamp()
+    where id = v_grant;
+
+  v_required := case p_op
+    when 'opportunity.create' then 'opportunities:write'
+    when 'opportunities.list' then 'opportunities:read'
+    when 'profile.read' then 'profile:read'
+    else null
+  end;
+  if v_required is null then
+    return jsonb_build_object('ok', false, 'status', 400, 'error', 'unknown_operation');
+  end if;
+  if not (v_required = any (v_scopes)) then
+    return jsonb_build_object('ok', false, 'status', 403, 'error', 'forbidden');
+  end if;
+
+  if p_op = 'opportunity.create' then
+    if p_idempotency_key is null
+       or char_length(p_idempotency_key) not between 1 and 200
+       or p_request_hash is null
+       or p_request_hash !~ '^[0-9a-f]{64}$' then
+      return jsonb_build_object('ok', false, 'status', 400, 'error', 'idempotency_key_required');
+    end if;
+
+    delete from public.idempotency_keys
+    where grant_id = v_grant
+      and created_at < pg_catalog.clock_timestamp() - interval '24 hours';
+
+    select k.request_hash, k.response into v_hash, v_stored
+    from public.idempotency_keys k
+    where k.grant_id = v_grant and k.key = p_idempotency_key;
+
+    if found then
+      if v_hash <> p_request_hash then
+        return jsonb_build_object('ok', false, 'status', 409, 'error', 'idempotency_conflict');
+      end if;
+      return v_stored || jsonb_build_object('replayed', true);
+    end if;
+  end if;
+
+  v_window := pg_catalog.to_timestamp(
+    (pg_catalog.floor(pg_catalog.date_part('epoch', pg_catalog.clock_timestamp()) / 60) * 60)::double precision
+  );
+  insert into public.rate_limit_buckets as b (grant_id, user_id, window_start, count)
+  values (v_grant, v_user, v_window, 1)
+  on conflict (grant_id, window_start)
+  do update set count = b.count + 1
+  returning count into v_count;
+
+  if v_count > 60 then
+    v_retry := pg_catalog.ceil(
+      pg_catalog.date_part('epoch', v_window + interval '60 seconds' - pg_catalog.clock_timestamp())
+    )::integer;
+    if v_retry < 1 then
+      v_retry := 1;
+    end if;
+    return jsonb_build_object(
+      'ok', false,
+      'status', 429,
+      'error', 'rate_limited',
+      'retry_after', v_retry
+    );
+  end if;
+
+  if p_op = 'profile.read' then
+    select p.display_name, p.headline, p.timezone into v_profile
+    from public.profiles p
+    where p.user_id = v_user;
+    if not found then
+      return jsonb_build_object('ok', false, 'status', 404, 'error', 'not_found');
+    end if;
+    return jsonb_build_object(
+      'ok', true,
+      'status', 200,
+      'body', jsonb_build_object(
+        'display_name', v_profile.display_name,
+        'headline', v_profile.headline,
+        'timezone', v_profile.timezone
+      )
+    );
+  end if;
+
+  if p_op = 'opportunities.list' then
+    return jsonb_build_object(
+      'ok', true,
+      'status', 200,
+      'body', jsonb_build_object(
+        'opportunities', (
+          select coalesce(jsonb_agg(listed.item order by listed.item ->> 'created_at' desc), '[]'::jsonb)
+          from (
+            select jsonb_build_object(
+              'id', o.id,
+              'title', o.title,
+              'status', o.status,
+              'url', o.source_url,
+              'location', o.location,
+              'work_mode', o.work_mode,
+              'company', c.name,
+              'created_at', o.created_at
+            ) as item
+            from public.opportunities o
+            left join public.companies c
+              on c.id = o.company_id and c.user_id = o.user_id
+            where o.user_id = v_user and o.status = 'pending_review'
+            order by o.created_at desc
+            limit 50
+          ) listed
+        )
+      )
+    );
+  end if;
+
+  -- opportunity.create
+  v_title := pg_catalog.btrim(p_input ->> 'title');
+  v_url := nullif(pg_catalog.btrim(p_input ->> 'source_url'), '');
+  v_norm := nullif(pg_catalog.btrim(p_input ->> 'source_url_normalized'), '');
+  v_company_name := nullif(pg_catalog.btrim(p_input ->> 'company_name'), '');
+  v_location := nullif(pg_catalog.btrim(p_input ->> 'location'), '');
+  v_work_mode := nullif(pg_catalog.btrim(p_input ->> 'work_mode'), '');
+  v_description := nullif(pg_catalog.btrim(p_input ->> 'description'), '');
+
+  if v_title is null or char_length(v_title) > 300
+     or (v_company_name is not null and char_length(v_company_name) > 200)
+     or (v_location is not null and char_length(v_location) > 200)
+     or (v_work_mode is not null and v_work_mode not in ('onsite', 'hybrid', 'remote'))
+     or (v_description is not null and char_length(v_description) > 200000)
+     or (v_url is not null and (char_length(v_url) > 2048 or v_url !~* '^https?://'))
+     or (v_norm is not null and char_length(v_norm) > 2048) then
+    return jsonb_build_object('ok', false, 'status', 422, 'error', 'invalid');
+  end if;
+
+  if v_norm is not null then
+    select o.id, o.title, o.status into v_opp, v_existing_title, v_existing_status
+    from public.opportunities o
+    where o.user_id = v_user and o.source_url_normalized = v_norm;
+    if found then
+      v_response := jsonb_build_object(
+        'ok', true,
+        'status', 200,
+        'body', jsonb_build_object(
+          'result', 'duplicate',
+          'id', v_opp,
+          'title', v_existing_title,
+          'status', v_existing_status
+        )
+      );
+      insert into public.idempotency_keys (grant_id, user_id, key, request_hash, response)
+      values (v_grant, v_user, p_idempotency_key, p_request_hash, v_response);
+      return v_response;
+    end if;
+  end if;
+
+  if v_company_name is not null then
+    select c.id into v_company
+    from public.companies c
+    where c.user_id = v_user and pg_catalog.lower(c.name) = pg_catalog.lower(v_company_name)
+    order by c.created_at
+    limit 1;
+    if v_company is null then
+      insert into public.companies (user_id, name)
+      values (v_user, v_company_name)
+      returning id into v_company;
+    end if;
+  end if;
+
+  begin
+    insert into public.opportunities (
+      user_id, company_id, title, source_url, source_url_normalized,
+      source, status, location, work_mode, submitted_by_grant_id
+    )
+    values (
+      v_user, v_company, v_title, v_url, v_norm,
+      'agent', 'pending_review', v_location, v_work_mode, v_grant
+    )
+    returning id into v_opp;
+  exception
+    when unique_violation then
+      select o.id, o.title, o.status into v_opp, v_existing_title, v_existing_status
+      from public.opportunities o
+      where o.user_id = v_user and o.source_url_normalized = v_norm;
+      v_response := jsonb_build_object(
+        'ok', true,
+        'status', 200,
+        'body', jsonb_build_object(
+          'result', 'duplicate',
+          'id', v_opp,
+          'title', v_existing_title,
+          'status', v_existing_status
+        )
+      );
+      insert into public.idempotency_keys (grant_id, user_id, key, request_hash, response)
+      values (v_grant, v_user, p_idempotency_key, p_request_hash, v_response);
+      return v_response;
+  end;
+
+  if v_description is not null then
+    insert into public.job_snapshots (user_id, opportunity_id, content_text, source_url)
+    values (v_user, v_opp, v_description, v_url);
+  end if;
+
+  insert into public.activity_events (
+    user_id, actor_type, actor_grant_id, subject_type, subject_id, action, changes
+  )
+  values (
+    v_user, 'agent', v_grant, 'opportunity', v_opp, 'opportunity.created',
+    jsonb_build_object('source', 'agent', 'grant', v_name)
+  );
+
+  v_response := jsonb_build_object(
+    'ok', true,
+    'status', 201,
+    'body', jsonb_build_object('result', 'created', 'id', v_opp)
+  );
+  insert into public.idempotency_keys (grant_id, user_id, key, request_hash, response)
+  values (v_grant, v_user, p_idempotency_key, p_request_hash, v_response);
+  return v_response;
+end;
+$$;
+
+comment on function public.agent_dispatch(text, text, text, text, jsonb) is
+  'Assistant entry point. SECURITY DEFINER. Authenticates a token hash, enforces one scope, rate-limits to 60/minute, and replays Idempotency-Key for 24h. Opportunity writes always land in the Inbox.';
+
+revoke all on function public.agent_dispatch(text, text, text, text, jsonb) from public;
+grant execute on function public.agent_dispatch(text, text, text, text, jsonb) to anon, authenticated;

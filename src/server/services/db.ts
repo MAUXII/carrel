@@ -19,6 +19,12 @@ export function check<T>(op: string, result: { data: T; error: { code?: string; 
   return result.data
 }
 
+/** True when PostgREST or Postgres says the relation is not there yet. */
+export function missingRelation(error: { code?: string; message: string } | null) {
+  if (!error) return false
+  return error.code === "42P01" || error.code === "PGRST205" || /schema cache/i.test(error.message)
+}
+
 export async function logActivity(
   db: Db,
   userId: string,

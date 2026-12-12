@@ -63,7 +63,7 @@ function WithPathname({ render }: { render: (pathname: string) => React.ReactNod
 function Sidebar({ user }: { user: Promise<ShellUser> }) {
   const palette = useCommandPalette()
   return (
-    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-4 border-r border-[var(--divider)] bg-[var(--bg-secondary)] px-3 py-4 md:flex">
+    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-4 border-r border-[var(--divider)] bg-[var(--bg-secondary)] px-3 py-4 print:hidden md:flex">
       <Link href="/today" className="flex items-center gap-2 px-2 text-md font-semibold">
         <Mascot size={26} />
         Carrel
@@ -121,7 +121,7 @@ function SidebarLink({ item, active }: { item: NavItem; active: boolean }) {
 function MobileTopBar({ user }: { user: Promise<ShellUser> }) {
   const palette = useCommandPalette()
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[var(--divider)] bg-[var(--bg-menu)] px-3 backdrop-blur-[16px] md:hidden">
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[var(--divider)] bg-[var(--bg-menu)] px-3 backdrop-blur-[16px] print:hidden md:hidden">
       <Link href="/today" className="flex items-center gap-2 px-1 text-md font-semibold">
         <Mascot size={24} />
         Carrel
@@ -162,7 +162,7 @@ function MobileTabBarView({ pathname }: { pathname: string }) {
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[var(--divider)] bg-[var(--bg-menu)] pb-[env(safe-area-inset-bottom)] backdrop-blur-[16px] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[var(--divider)] bg-[var(--bg-menu)] pb-[env(safe-area-inset-bottom)] backdrop-blur-[16px] print:hidden md:hidden"
     >
       {MOBILE_TABS.map((item) => {
         const active = isActive(pathname, item.href)

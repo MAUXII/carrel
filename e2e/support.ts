@@ -21,7 +21,30 @@ export async function resetAccount() {
   const { data, error } = await db.auth.signInWithPassword({ email, password })
   if (error || !data.user) throw new Error(`E2E sign-in failed: ${error?.message}`)
   const uid = data.user.id
-  for (const table of ["tasks", "application_contacts", "applications", "opportunities", "contacts", "companies", "imports"]) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const listed = await db.storage.from("documents").list(uid, { limit: 100 })
+    if (listed.error) throw new Error(`reset storage: ${listed.error.message}`)
+    if (!listed.data?.length) break
+    const removed = await db.storage.from("documents").remove(listed.data.map((entry) => `${uid}/${entry.name}`))
+    if (removed.error) throw new Error(`reset storage: ${removed.error.message}`)
+  }
+  for (const table of [
+    "interview_participants",
+    "interviews",
+    "application_documents",
+    "documents",
+    "calendar_feeds",
+    "tasks",
+    "application_contacts",
+    "applications",
+    "opportunities",
+    "idempotency_keys",
+    "rate_limit_buckets",
+    "agent_grants",
+    "contacts",
+    "companies",
+    "imports",
+  ]) {
     const { error: e } = await db.from(table).delete().eq("user_id", uid)
     if (e) throw new Error(`reset ${table}: ${e.message}`)
   }

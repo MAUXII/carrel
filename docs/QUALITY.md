@@ -20,6 +20,7 @@
 
 ## Running end-to-end tests
 - Accounts live in the git-ignored `.env.test.local` (`E2E_P3_EMAIL`, `E2E_P3_PASSWORD`); `playwright.config.ts` loads it and `.env.local`.
+- Two Playwright projects run every spec: `desktop` (Desktop Chrome) and `mobile` (Pixel 7). `e2e/a11y.spec.ts` sweeps every screen with axe in light and dark. `e2e/public.spec.ts` covers the landing page, the demo and the security headers. Set `PLAYWRIGHT_BROWSERS_PATH` to `%USERPROFILE%AppDataLocalms-playwright` on this machine. `E2E_BASE_URL` points the suite at another server, for example `next start`.
 - `pnpm exec playwright test` starts `pnpm dev` (or reuses it), signs in once (`e2e/auth.setup.ts`) and runs serially. The suite deletes the test account's own CRM rows before and after (RLS-scoped, signed in as that user) and resets its stages.
 - Wait for hydration (`networkidle`) before typing into forms or using shortcuts on a fresh page; React resets inputs typed before hydration.
 - With Cache Components, pages you left stay mounted but hidden: prefer role queries (they skip hidden nodes) over `getByLabel`.

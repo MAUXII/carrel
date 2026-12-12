@@ -60,6 +60,42 @@ export function zonedDateKey(instant: Date, timeZone: string) {
   return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`
 }
 
+/** True when `timeZone` is an IANA name this runtime knows. */
+export function isIanaTimeZone(timeZone: string) {
+  if (!timeZone || timeZone.length > 100) return false
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * UTC instant of a civil date and time in `timeZone`.
+ * Returns null when that local time does not exist (a DST spring-forward gap).
+ * An ambiguous fall-back hour resolves to the earlier offset.
+ */
+export function zonedDateTime(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  timeZone: string,
+) {
+  if (!isIanaTimeZone(timeZone)) return null
+  const guess = Date.UTC(year, month - 1, day, hour, minute)
+  let instant = guess - zoneOffsetMs(new Date(guess), timeZone)
+  instant = guess - zoneOffsetMs(new Date(instant), timeZone)
+  const result = new Date(instant)
+  const back = zonedParts(result, timeZone)
+  if (back.year !== year || back.month !== month || back.day !== day || back.hour !== hour || back.minute !== minute) {
+    return null
+  }
+  return result
+}
+
 /** Parses YYYY-MM-DD into local midnight in `timeZone`; null when invalid. */
 export function dateKeyToInstant(key: string, timeZone: string) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key)

@@ -111,7 +111,7 @@ export function InboxList({ items, timeZone }: { items: InboxItem[]; timeZone: s
                 {meta.length ? <span>{meta.join(" · ")}</span> : null}
                 <Badge tone={item.source === "agent" ? "info" : "neutral"}>
                   {source.icon}
-                  {source.label}
+                  {item.source === "agent" && item.grant_name ? `From ${item.grant_name}` : source.label}
                 </Badge>
                 {item.deadline_at ? <Badge tone="warning">Deadline {date.format(new Date(item.deadline_at))}</Badge> : null}
               </div>

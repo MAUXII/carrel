@@ -10,6 +10,8 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input, inputBase } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { ApplicationDocuments } from "@/features/documents/document-forms"
+import { InterviewSection } from "@/features/interviews/interview-section"
 import type { ApplicationDetail, Stage } from "@/server/services/pipeline"
 import {
   addApplicationTask,
@@ -32,9 +34,10 @@ type Props = {
   contacts: { id: string; full_name: string; company: string | null }[]
   todayKey: string
   timeZone: string
+  library: { id: string; title: string }[]
 }
 
-export function ApplicationWorkspace({ app, stages, contacts, todayKey, timeZone }: Props) {
+export function ApplicationWorkspace({ app, stages, contacts, todayKey, timeZone, library }: Props) {
   const o = app.opportunity
   const dateFmt = new Intl.DateTimeFormat("en", { timeZone, month: "short", day: "numeric", year: "numeric" })
   const salary =
@@ -65,6 +68,9 @@ export function ApplicationWorkspace({ app, stages, contacts, todayKey, timeZone
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Link href={`/pipeline/${app.id}/brief`} className={buttonVariants({ variant: "light" })}>
+              Interview brief
+            </Link>
             {o.source_url ? (
               <a href={o.source_url} target="_blank" rel="noopener noreferrer nofollow" className={buttonVariants({ variant: "light" })}>
                 <ExternalLink /> Posting <span className="sr-only">(new tab)</span>
@@ -94,6 +100,8 @@ export function ApplicationWorkspace({ app, stages, contacts, todayKey, timeZone
           <NotesSection id={app.id} initial={app.notes_md ?? ""} />
         </div>
         <div className="flex flex-col gap-5">
+          <InterviewSection applicationId={app.id} timeZone={timeZone} interviews={app.interviews} contacts={contacts} />
+          <ApplicationDocuments applicationId={app.id} attached={app.documents} library={library} />
           <TasksSection app={app} todayKey={todayKey} dateFmt={dateFmt} />
           <ContactsSection app={app} contacts={contacts} />
           <ActivitySection events={app.events} stages={stages} timeZone={timeZone} />
@@ -514,7 +522,11 @@ function ActivitySection({ events, stages, timeZone }: { events: ApplicationDeta
                   <span className="text-md">
                     {ACTION_LABEL[e.action] ?? e.action}
                     {e.action === "application.stage_changed" && to ? ` to ${to}` : ""}
-                    {e.actor_type !== "user" ? <span className="text-[var(--text-muted)]"> · by {e.actor_type}</span> : null}
+                    {e.actor_type !== "user" ? (
+                      <span className="text-[var(--text-muted)]">
+                        {" "}· by {typeof e.changes.grant === "string" ? e.changes.grant : e.actor_type}
+                      </span>
+                    ) : null}
                   </span>
                   <time dateTime={e.created_at} className="text-sm text-[var(--text-muted)]">
                     {fmt.format(new Date(e.created_at))}

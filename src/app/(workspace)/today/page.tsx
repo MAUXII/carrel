@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Suspense } from "react"
+import { cookies } from "next/headers"
 import { ArrowRight, CalendarClock, CircleCheck, Inbox } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -12,6 +13,9 @@ import { zonedDateKey, zonedParts } from "@/lib/dates"
 import { requireUser } from "@/server/auth"
 import { getProfile } from "@/server/services/profile"
 import { getTodayData } from "@/server/services/today"
+import { getOnboardingSteps } from "@/server/services/onboarding"
+import { GetStarted } from "@/features/onboarding/get-started"
+import { ONBOARDING_COOKIE } from "@/features/onboarding/constants"
 
 export const metadata: Metadata = { title: "Today · Carrel" }
 
@@ -49,13 +53,14 @@ async function TodayContent() {
   const profile = await getProfile(user.id)
   const timeZone = profile?.timezone ?? "UTC"
   const now = new Date()
-  const data = await getTodayData()
+  const [data, steps, jar] = await Promise.all([getTodayData(), getOnboardingSteps(timeZone), cookies()])
+  const showGetStarted = jar.get(ONBOARDING_COOKIE)?.value !== "hidden" && steps.some((s) => !s.done)
 
   const name = profile?.display_name?.split(" ")[0]
   const dateLabel = new Intl.DateTimeFormat("en", { timeZone, weekday: "long", month: "long", day: "numeric" }).format(now)
   const dueToday = data.tasks.filter((t) => !t.overdue).length
   const overdue = data.tasks.length - dueToday
-  const isEmpty = data.tasks.length === 0 && data.stages.every((s) => s.count === 0) && data.attention.length === 0
+  const isEmpty = data.tasks.length === 0 && data.stages.every((s) => s.count === 0) && data.attention.length === 0 && data.upcoming.length === 0
 
   return (
     <>
@@ -67,6 +72,8 @@ async function TodayContent() {
           </>
         }
       />
+
+      {showGetStarted ? <GetStarted steps={steps} /> : null}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <section aria-labelledby="todo-heading" className="flex flex-col gap-3 lg:row-span-2">
@@ -114,22 +121,45 @@ async function TodayContent() {
         </section>
 
         <section aria-labelledby="interviews-heading" className="flex flex-col gap-3">
-          <SectionHeading id="interviews-heading" title="Interviews" />
+          <SectionHeading id="interviews-heading" title="Interviews">
+            <Link href="/calendar" className="inline-flex items-center gap-1 text-sm text-[var(--link)] underline-offset-4 hover:underline">
+              Calendar <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </SectionHeading>
           <Card>
-            {data.interviewing.length ? (
+            {data.upcoming.length ? (
               <ul className="flex flex-col">
-                {data.interviewing.map((a) => (
-                  <li key={a.id} className="flex min-h-11 items-center gap-3 border-b border-[var(--divider)] py-2 last:border-b-0">
-                    <CalendarClock className="size-4 shrink-0 text-[var(--text-tertiary-alpha)]" aria-hidden="true" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-md">{a.title}</span>
-                      {a.company ? <span className="block truncate text-sm text-[var(--text-muted)]">{a.company}</span> : null}
-                    </span>
+                {data.upcoming.map((interview) => (
+                  <li key={interview.id} className="flex flex-col gap-1 border-b border-[var(--divider)] py-2 last:border-b-0">
+                    <div className="flex min-h-11 items-center gap-3">
+                      <CalendarClock className="size-4 shrink-0 text-[var(--text-tertiary-alpha)]" aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <Link href={`/pipeline/${interview.applicationId}`} className="block truncate text-md underline-offset-4 hover:underline">
+                          {interview.title}
+                        </Link>
+                        <span className="block truncate text-sm text-[var(--text-muted)]">
+                          {new Intl.DateTimeFormat("en", {
+                            timeZone: interview.timezone,
+                            weekday: "short",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          }).format(new Date(interview.startsAt))}
+                          {interview.company ? ` · ${interview.company}` : ""}
+                        </span>
+                      </span>
+                    </div>
+                    {interview.prep.length ? (
+                      <ul className="ml-7 text-sm text-[var(--text-secondary-alpha)]">
+                        {interview.prep.map((item) => (
+                          <li key={item.id}>{item.title}</li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </li>
                 ))}
               </ul>
             ) : (
-              <EmptyState title="No applications in interviews" body="Scheduled interview times arrive with the Calendar." />
+              <EmptyState title="No interviews today or tomorrow" body="Schedule one from an application. It shows up here the day before." />
             )}
           </Card>
         </section>

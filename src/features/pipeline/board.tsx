@@ -188,7 +188,7 @@ export function Board({ stages, cards, todayKey }: { stages: Stage[]; cards: Boa
           },
         }}
       >
-        <div className="-mx-5 overflow-x-auto px-5 pb-4 md:-mx-8 md:px-8">
+        <div role="region" aria-label="Pipeline board" tabIndex={0} className="-mx-5 overflow-x-auto px-5 pb-4 outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-[var(--text-primary)] md:-mx-8 md:px-8">
           <ol className="flex min-h-[60vh] items-start gap-3" aria-label="Pipeline stages">
             {stages.map((stage) => (
               <Column key={stage.id} stage={stage} cards={columns[stage.id] ?? []} stages={stages} onMove={moveTo} />

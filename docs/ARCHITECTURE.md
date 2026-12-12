@@ -28,6 +28,8 @@ Status: Phase 00 proposal. Nothing is implemented yet.
 
 Install each only when its phase needs it.
 
+Installed in Phase 05: `@modelcontextprotocol/sdk` 1.32.2 (MIT). Assistant calls use `agent_dispatch()` rather than a minted user JWT (D-07).
+
 Installed in Phase 03: `@dnd-kit/core` 6.3.1, `@dnd-kit/sortable` 10.0.0, `@dnd-kit/utilities` 3.2.2 (MIT; the stable 6.x line, not the pre-1.0 `@dnd-kit/react`); dev: `@playwright/test` 1.65.2 (Apache-2.0). `experimental.serverActions.bodySizeLimit` is 3 MB for JSON imports (2 MB of data).
 
 Installed in Phase 02: `@supabase/supabase-js` 2.120.0, `@supabase/ssr` 0.12.7, `zod` 4.6.7, `cmdk` 1.1.1 (MIT), `server-only` 0.0.1; dev: `vitest` 5.1.2.
@@ -64,19 +66,19 @@ Domains: `profile`, `opportunities`, `applications`, `companies`, `contacts`, `i
 | Caller | Entry | Identity | Database client |
 |---|---|---|---|
 | Browser UI | Server Components + Server Actions | Supabase session cookie (`@supabase/ssr`) | user-scoped client → RLS applies |
-| External agent (REST) | `/api/v1/*` | Bearer agent token → hash lookup → grant (user, scopes) | user-scoped client via short-lived JWT for the grant's user **[decision D-07]** |
+| External agent (REST) | `/api/v1/*` | Bearer agent token → hash lookup → grant (user, scopes) | `agent_dispatch()` security definer; no user JWT is minted (D-07) |
 | External agent (MCP) | `/api/mcp` | same agent token | same as REST |
 | Calendar app | `/cal/{token}.ics` | feed token → hash lookup | `SECURITY DEFINER` function returning only feed fields |
 
 The service-role key is used only for account deletion and storage cleanup, in server-only code, never in agent or UI request paths.
 
 ## 5. Agent interface rules
-- Scopes per grant: `opportunities:write`, `applications:read`, `applications:write`, `calendar:read`, `contacts:read`, `contacts:write`, `documents:read`, `profile:read`, `tasks:write`, … (final list Phase 05).
+- Scopes with an endpoint: `opportunities:write`, `opportunities:read`, `applications:read`, `calendar:read`, `contacts:read`, `profile:read`. Other names may be stored and do nothing (D-19).
 - Agent writes to opportunities land in Inbox (`status = pending_review`). Sensitive changes (stage → `applied`, `offer`, deletions, documents) require user approval or explicit scope.
 - `Idempotency-Key` header (REST) / `idempotency_key` arg (MCP) required on writes; stored 24 h per grant.
 - Rate limit per grant with a Postgres counter (free; no paid service). Return 429 with `Retry-After`.
 - Every agent call that writes creates an `activity_events` row with `actor_type = 'agent'`, grant id and request summary (no secrets).
-- MCP auth: bearer token for MVP. OAuth 2.1 only if a target client requires it (verify Grok and Claude connector requirements in Phase 05). Browser and JSON import remain fallbacks.
+- MCP auth: bearer token. OAuth was not added. Browser and JSON import remain the fallback when a client cannot call localhost (D-18).
 - The development Supabase MCP (admin) and the product MCP are unrelated systems.
 
 ## 6. Calendar

@@ -119,7 +119,7 @@ function Divider() {
   return (
     <div className="flex items-center gap-4" aria-hidden="true">
       <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
-      <span className="text-xs tracking-wider text-black/30 uppercase dark:text-white/30">or</span>
+      <span className="text-xs tracking-wider text-[var(--text-muted)] uppercase">or</span>
       <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
     </div>
   )

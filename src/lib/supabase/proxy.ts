@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 import { env } from "@/lib/env"
 
-const PUBLIC_PREFIXES = ["/sign-in", "/sign-up", "/forgot-password", "/check-email", "/auth", "/design"]
+// `/cal` is the secret ICS feed. The slash keeps `/calendar` (the signed-in page) private.
+const PUBLIC_PREFIXES = ["/sign-in", "/sign-up", "/forgot-password", "/check-email", "/account-deleted", "/auth", "/design", "/demo", "/cal", "/api/v1", "/api/mcp", "/schemas"]
 const AUTH_PAGES = ["/sign-in", "/sign-up", "/forgot-password"]
 
 /**

@@ -1,12 +1,19 @@
 import type { Metadata } from "next"
+import { headers } from "next/headers"
 import { Suspense } from "react"
 import { Download } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardDescription, CardTitle } from "@/components/ui/card"
 import { CSV_ENTITIES } from "@/features/export/format"
 import { PageContainer, PageHeader } from "@/features/shell/page-header"
+import { DeleteAccount } from "@/features/account/delete-account"
+import { AssistantsCard } from "@/features/agents/assistants-card"
+import { FeedCard } from "@/features/calendar/feed-card"
 import { ProfileForm } from "@/features/settings/profile-form"
+import { env } from "@/lib/env"
 import { requireUser } from "@/server/auth"
+import { listAgentActivity, listAgentGrants } from "@/server/services/agents"
+import { getLiveFeed } from "@/server/services/calendar"
 import { getProfile } from "@/server/services/profile"
 
 export const metadata: Metadata = { title: "Settings · Carrel" }
@@ -24,8 +31,18 @@ export default function SettingsPage() {
 
 async function SettingsContent() {
   const user = await requireUser()
-  const profile = await getProfile(user.id)
+  const [profile, feed, grants, activity] = await Promise.all([
+    getProfile(user.id),
+    getLiveFeed(),
+    listAgentGrants(),
+    listAgentActivity(),
+  ])
   const timeZones = Intl.supportedValuesOf("timeZone")
+  const requestHeaders = await headers()
+  const host = requestHeaders.get("host")
+  const appUrl = host && (host.startsWith("localhost") || host.endsWith(".local"))
+    ? `${requestHeaders.get("x-forwarded-proto") === "https" ? "https" : "http"}://${host}`
+    : env.NEXT_PUBLIC_APP_URL
 
   return (
     <>
@@ -43,9 +60,13 @@ async function SettingsContent() {
           <CardTitle>Email</CardTitle>
           <CardDescription>{user.email ?? "No email on this account."}</CardDescription>
         </Card>
-        <p className="text-sm text-[var(--text-muted)]">
-          Connections (assistants, calendar feed) and account deletion arrive in later phases.
-        </p>
+        <div id="calendar-feed">
+          <FeedCard appUrl={appUrl} live={feed} />
+        </div>
+      </section>
+      <section aria-labelledby="assistants-heading" className="mt-10 flex flex-col gap-4">
+        <h2 id="assistants-heading" className="border-b border-[var(--divider)] pb-3 text-xl font-semibold">Assistants</h2>
+        <AssistantsCard appUrl={appUrl} grants={grants} activity={activity} />
       </section>
       <section aria-labelledby="data-heading" className="mt-10 flex flex-col gap-4">
         <h2 id="data-heading" className="border-b border-[var(--divider)] pb-3 text-xl font-semibold">Your data</h2>
@@ -75,6 +96,7 @@ async function SettingsContent() {
             ))}
           </ul>
         </Card>
+        <DeleteAccount />
       </section>
     </>
   )

@@ -1,5 +1,6 @@
 import "server-only"
 import { createClient } from "@/lib/supabase/server"
+import { missingRelation } from "./db"
 
 export type TodayTask = {
   id: string
@@ -11,7 +12,16 @@ export type TodayTask = {
   context: string | null
 }
 export type StageCount = { id: string; name: string; kind: string; count: number }
-export type InterviewingItem = { id: string; title: string; company: string | null }
+export type UpcomingInterview = {
+  id: string
+  applicationId: string
+  title: string
+  company: string | null
+  role: string | null
+  startsAt: string
+  timezone: string
+  prep: { id: string; title: string }[]
+}
 export type AttentionItem = {
   id: string
   title: string
@@ -24,12 +34,9 @@ export type TodayData = {
   tasks: TodayTask[]
   stages: StageCount[]
   activeApplications: number
-  interviewing: InterviewingItem[]
+  upcoming: UpcomingInterview[]
   attention: AttentionItem[]
 }
-
-type Embedded<T> = T | T[] | null
-const one = <T,>(v: Embedded<T>) => (Array.isArray(v) ? (v[0] ?? null) : v)
 
 /**
  * Data for the four Today questions, read as the signed-in user (RLS applies).
@@ -38,7 +45,7 @@ const one = <T,>(v: Embedded<T>) => (Array.isArray(v) ? (v[0] ?? null) : v)
 export async function getTodayData(): Promise<TodayData> {
   const supabase = await createClient()
 
-  const [tasksRes, stagesRes, oppsRes] = await Promise.all([
+  const [tasksRes, stagesRes, oppsRes, interviewsRes] = await Promise.all([
     supabase
       .from("today_tasks")
       .select("id, title, kind, due_at, all_day, bucket, opportunity_title, company_name")
@@ -50,31 +57,45 @@ export async function getTodayData(): Promise<TodayData> {
       .select("id, title, company_name, deadline_at, needs_review, deadline_soon, created_at")
       .order("created_at", { ascending: false })
       .limit(20),
+    supabase
+      .from("today_interviews")
+      .select("id, application_id, title, starts_at, timezone, role_title, company_name")
+      .order("starts_at")
+      .limit(20),
   ])
   for (const [name, res] of Object.entries({ tasksRes, stagesRes, oppsRes })) {
     if (res.error) throw new Error(`today.${name} failed: ${res.error.code ?? res.error.message}`)
   }
+  if (interviewsRes.error && !missingRelation(interviewsRes.error)) {
+    throw new Error(`today.interviews failed: ${interviewsRes.error.code ?? interviewsRes.error.message}`)
+  }
 
   const stagesRaw = stagesRes.data ?? []
   const stages: StageCount[] = stagesRaw.map((s) => ({ id: s.stage_id, name: s.name, kind: s.kind, count: s.application_count ?? 0 }))
-  const interviewingStageIds = stagesRaw.filter((s) => s.kind === "interviewing").map((s) => s.stage_id as string)
-
-  let interviewing: InterviewingItem[] = []
-  if (interviewingStageIds.length) {
+  const interviewRows = interviewsRes.data ?? []
+  const applicationIds = [...new Set(interviewRows.map((row) => row.application_id as string))]
+  let prep: { id: string; title: string; application_id: string }[] = []
+  if (applicationIds.length) {
     const { data, error } = await supabase
-      .from("applications")
-      .select("id, opportunity:opportunities(title, company:companies(name))")
-      .in("stage_id", interviewingStageIds)
-      .is("archived_at", null)
-      .order("updated_at", { ascending: false })
-      .limit(10)
-    if (error) throw new Error(`today.interviewing failed: ${error.code ?? error.message}`)
-    type Opp = { title: string; company: Embedded<{ name: string }> }
-    interviewing = (data ?? []).map((a) => {
-      const o = one(a.opportunity as Embedded<Opp>)
-      return { id: a.id, title: o?.title ?? "Untitled role", company: one(o?.company ?? null)?.name ?? null }
-    })
+      .from("tasks")
+      .select("id, title, application_id")
+      .in("application_id", applicationIds)
+      .eq("kind", "prep")
+      .is("completed_at", null)
+      .limit(100)
+    if (error) throw new Error(`today.prep failed: ${error.code ?? error.message}`)
+    prep = data ?? []
   }
+  const upcoming: UpcomingInterview[] = interviewRows.map((row) => ({
+    id: row.id,
+    applicationId: row.application_id,
+    title: row.title,
+    company: row.company_name,
+    role: row.role_title,
+    startsAt: row.starts_at,
+    timezone: row.timezone,
+    prep: prep.filter((task) => task.application_id === row.application_id).map((task) => ({ id: task.id, title: task.title })),
+  }))
 
   const opps = oppsRes.data ?? []
   const attention: AttentionItem[] = [
@@ -97,7 +118,7 @@ export async function getTodayData(): Promise<TodayData> {
     })),
     stages,
     activeApplications: stages.filter((s) => !s.kind.startsWith("closed")).reduce((n, s) => n + s.count, 0),
-    interviewing,
+    upcoming,
     attention,
   }
 }

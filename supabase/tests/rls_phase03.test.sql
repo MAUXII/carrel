@@ -7,7 +7,7 @@
 -- Fixture ids
 --   user A     11111111-1111-4111-8111-111111111111   user B 22222222-2222-4222-8222-222222222222
 --   A company  a2000000-0000-4000-8000-000000000001
---   A opp      a3000000-0000-4000-8000-000000000001   (https://jobs.northwind.example/backend)
+--   A opp      generated id, kept in scratch key 'opp' (https://jobs.northwind.example/backend)
 --   A contact  a7000000-0000-4000-8000-000000000001
 --   A import   a8000000-0000-4000-8000-000000000001
 --   B contact  b7000000-0000-4000-8000-000000000001
@@ -65,30 +65,34 @@ insert into tap_out (line) select lives_ok(
 );
 
 insert into tap_out (line) select lives_ok(
-  $$ insert into public.opportunities (id, user_id, company_id, title, source_url, source_url_normalized)
-     values ('a3000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111',
+  -- No explicit id: authenticated may not write opportunities.id (phase05_column_privileges).
+  $$ insert into public.opportunities (user_id, company_id, title, source_url, source_url_normalized)
+     values ('11111111-1111-4111-8111-111111111111',
              'a2000000-0000-4000-8000-000000000001', 'Backend Engineer',
              'https://jobs.northwind.example/backend', 'jobs.northwind.example/backend') $$,
   'A inserts an opportunity'
 );
 
+insert into scratch (key, value)
+select 'opp', id::text from public.opportunities where source_url_normalized = 'jobs.northwind.example/backend';
+
 insert into tap_out (line) select lives_ok(
   $$ insert into public.job_snapshots (user_id, opportunity_id, content_text, content_hash, source_url)
-     values ('11111111-1111-4111-8111-111111111111', 'a3000000-0000-4000-8000-000000000001',
+     values ('11111111-1111-4111-8111-111111111111', (select value::uuid from scratch where key = 'opp'),
              'We build robots. Postgres and TypeScript.', 'client-supplied-value',
              'https://jobs.northwind.example/backend') $$,
   'A inserts a job snapshot (client hash is ignored)'
 );
 
 insert into tap_out (line) select is(
-  (select content_hash from public.job_snapshots where opportunity_id = 'a3000000-0000-4000-8000-000000000001'),
+  (select content_hash from public.job_snapshots where opportunity_id = (select value::uuid from scratch where key = 'opp')),
   encode(sha256(convert_to('We build robots. Postgres and TypeScript.', 'UTF8')), 'hex'),
   'snapshot content_hash is sha256(content_text), set by the trigger'
 );
 
 insert into tap_out (line) select throws_ok(
   $$ insert into public.job_snapshots (user_id, opportunity_id, content_text)
-     values ('11111111-1111-4111-8111-111111111111', 'a3000000-0000-4000-8000-000000000001',
+     values ('11111111-1111-4111-8111-111111111111', (select value::uuid from scratch where key = 'opp'),
              'We build robots. Postgres and TypeScript.') $$,
   '23505', null::text,
   'identical snapshot text for the same opportunity is rejected'
@@ -112,7 +116,7 @@ insert into tap_out (line) select throws_ok(
 -- promote_opportunity --------------------------------------------------------
 
 insert into scratch (key, value)
-select 'app', public.promote_opportunity('a3000000-0000-4000-8000-000000000001')::text;
+select 'app', public.promote_opportunity((select value::uuid from scratch where key = 'opp'))::text;
 
 insert into tap_out (line) select is(
   (select s.kind from public.applications a join public.pipeline_stages s on s.id = a.stage_id
@@ -122,13 +126,13 @@ insert into tap_out (line) select is(
 );
 
 insert into tap_out (line) select is(
-  (select status from public.opportunities where id = 'a3000000-0000-4000-8000-000000000001'),
+  (select status from public.opportunities where id = (select value::uuid from scratch where key = 'opp')),
   'converted',
   'promote_opportunity marks the opportunity converted'
 );
 
 insert into tap_out (line) select is(
-  public.promote_opportunity('a3000000-0000-4000-8000-000000000001')::text,
+  public.promote_opportunity((select value::uuid from scratch where key = 'opp'))::text,
   (select value from scratch where key = 'app'),
   'promote_opportunity is idempotent (returns the same application)'
 );
@@ -331,7 +335,7 @@ insert into tap_out (line) select is_empty(
 
 insert into tap_out (line) select throws_ok(
   $$ insert into public.job_snapshots (user_id, opportunity_id, content_text)
-     values ('22222222-2222-4222-8222-222222222222', 'a3000000-0000-4000-8000-000000000001', 'planted') $$,
+     values ('22222222-2222-4222-8222-222222222222', (select value::uuid from scratch where key = 'opp'), 'planted') $$,
   '23503', null::text,
   'B cannot add a snapshot to A''s opportunity (composite FK)'
 );
@@ -361,7 +365,7 @@ insert into tap_out (line) select throws_ok(
 );
 
 insert into tap_out (line) select throws_ok(
-  $$ select public.promote_opportunity('a3000000-0000-4000-8000-000000000001') $$,
+  $$ select public.promote_opportunity((select value::uuid from scratch where key = 'opp')) $$,
   'P0002', null::text,
   'B cannot promote A''s opportunity'
 );
@@ -398,7 +402,7 @@ insert into tap_out (line) select throws_ok(
 insert into tap_out (line) select throws_ok(
   $$ select * from public.search_workspace('north') $$, '42501', null::text, 'anon cannot call search_workspace');
 insert into tap_out (line) select throws_ok(
-  $$ select public.promote_opportunity('a3000000-0000-4000-8000-000000000001') $$,
+  $$ select public.promote_opportunity((select value::uuid from scratch where key = 'opp')) $$,
   '42501', null::text, 'anon cannot call promote_opportunity');
 
 -- ===========================================================================
@@ -426,12 +430,12 @@ insert into tap_out (line) select is(
 );
 
 insert into tap_out (line) select lives_ok(
-  $$ delete from public.opportunities where id = 'a3000000-0000-4000-8000-000000000001' $$,
+  $$ delete from public.opportunities where id = (select value::uuid from scratch where key = 'opp') $$,
   'A can delete own opportunity'
 );
 
 insert into tap_out (line) select is(
-  (select count(*)::int from public.job_snapshots where opportunity_id = 'a3000000-0000-4000-8000-000000000001')
+  (select count(*)::int from public.job_snapshots where opportunity_id = (select value::uuid from scratch where key = 'opp'))
   + (select count(*)::int from public.application_contacts),
   0,
   'deleting an opportunity removes its snapshots, application and application contacts'

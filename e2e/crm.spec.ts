@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import ICAL from "ical.js"
 import { axe, resetAccount, todayKey } from "./support"
 
 test.describe.configure({ mode: "serial" })
@@ -296,6 +297,155 @@ test("Contacts: create a company and a contact, link the contact to an applicati
   const people = page.getByRole("region", { name: "People" })
   await expect(people.getByRole("link", { name: "Ada Lovelace" })).toBeVisible()
   await expect(people.getByText("Hiring manager")).toBeVisible()
+})
+
+test("J3: schedule an interview, see it on Today and the calendar, then log notes", async ({ page }) => {
+  await page.goto("/documents")
+  const link = page.locator("form").filter({ hasText: "Or save a link" })
+  await link.getByLabel("Title").fill("Northwind resume")
+  await link.getByLabel("URL").fill("https://files.example/resume.pdf")
+  await link.getByRole("button", { name: "Save link" }).click()
+  await expect(page.getByRole("link", { name: "Northwind resume" })).toBeVisible()
+
+  await page.goto("/pipeline")
+  await page.getByRole("link", { name: ROLE }).click()
+  await expect(page.getByRole("heading", { level: 1, name: ROLE })).toBeVisible()
+
+  const documents = page.getByRole("region", { name: "Documents" })
+  await documents.getByLabel("Document").selectOption({ label: "Northwind resume" })
+  await documents.getByRole("button", { name: "Attach" }).click()
+  const attached = documents.getByRole("listitem").filter({ hasText: "Northwind resume" })
+  await expect(attached).toBeVisible()
+  await expect(attached).toContainText("Resume sent")
+
+  const interviews = page.getByRole("region", { name: "Interviews" })
+  const zone = await interviews.getByLabel("Time zone").inputValue()
+  const tomorrow = await page.evaluate((timeZone) => {
+    const key = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date())
+    const [year, month, day] = key.split("-").map(Number)
+    return new Date(Date.UTC(year!, month! - 1, day! + 1)).toISOString().slice(0, 10)
+  }, zone)
+  await interviews.getByLabel("Title").fill("Hiring manager screen")
+  await interviews.getByLabel("Date").fill(tomorrow)
+  await interviews.getByLabel("Meeting link").fill("https://meet.example/room")
+  await interviews.getByLabel("Interviewer").selectOption({ label: "Ada Lovelace" })
+  await interviews.getByLabel("Prep checklist").fill("Review the job snapshot")
+  await interviews.getByRole("button", { name: "Add interview" }).click()
+  await expect(interviews.getByText("Hiring manager screen")).toBeVisible()
+  await expect(interviews.getByRole("paragraph").filter({ hasText: "Ada Lovelace" })).toBeVisible()
+
+  await page.goto("/calendar")
+  await expect(page.getByRole("link", { name: "Hiring manager screen" }).first()).toBeVisible()
+
+  await page.goto("/today")
+  const upcoming = page.getByRole("region", { name: "Interviews" })
+  await expect(upcoming.getByRole("link", { name: "Hiring manager screen" })).toBeVisible()
+  await expect(upcoming.getByText("Review the job snapshot")).toBeVisible()
+
+  await upcoming.getByRole("link", { name: "Hiring manager screen" }).click()
+  await page.getByLabel("Interview notes").fill("Asked about the platform team.")
+  await page.getByRole("button", { name: "Save interview notes" }).click()
+  await expect(page.getByText("Notes saved")).toBeVisible()
+  await page.getByRole("button", { name: "Mark done" }).click()
+  await expect(page.getByText("completed")).toBeVisible()
+
+  await page.getByRole("combobox", { name: "Stage", exact: true }).selectOption({ label: "Interviewing" })
+  await expect(page.getByText("Moved to Interviewing")).toBeVisible()
+  // axe reads a fading toast as low contrast; check once the toasts are gone.
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 })
+  expect(await axe(page)).toEqual([])
+})
+
+test("Calendar feed: the ICS parses, week and month show the interview, a revoked token is a 404", async ({ page }) => {
+  await page.goto("/settings")
+  const zone = await page.getByLabel("Time zone").inputValue()
+  const tomorrow = await page.evaluate((timeZone) => {
+    const key = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date())
+    const [year, month, day] = key.split("-").map(Number)
+    return new Date(Date.UTC(year!, month! - 1, day! + 1)).toISOString().slice(0, 10)
+  }, zone)
+
+  await page.goto(`/calendar?view=week&date=${tomorrow}`)
+  await expect(page.getByRole("link", { name: "Week" })).toHaveAttribute("aria-current", "page")
+  const event = page.getByRole("article").filter({ hasText: "Hiring manager screen" }).first()
+  await expect(event).toBeVisible()
+  const eventHref = await event.getByRole("link", { name: ".ics" }).getAttribute("href")
+  await page.goto(`/calendar?view=month&date=${tomorrow}`)
+  await expect(page.getByRole("link", { name: "Month" })).toHaveAttribute("aria-current", "page")
+  await expect(page.getByRole("link", { name: "Hiring manager screen" }).first()).toBeVisible()
+  const signedIn = await page.request.get(eventHref!)
+  expect(signedIn.status()).toBe(200)
+  expect(signedIn.headers()["content-type"]).toContain("text/calendar")
+  expect(await signedIn.text()).toContain("https://meet.example/room")
+  const eventUrl = eventHref!.startsWith("http") ? eventHref! : new globalThis.URL(eventHref!, page.url()).toString()
+  const blocked = await fetch(eventUrl, { redirect: "manual" })
+  expect(blocked.status).toBe(307)
+  expect(blocked.headers.get("location")).toContain("/sign-in")
+
+  await page.goto("/pipeline")
+  await page.getByRole("link", { name: ROLE }).click()
+  await page.getByRole("link", { name: "Interview brief" }).click()
+  await expect(page).toHaveURL(/\/brief$/)
+  const brief = page.getByRole("article")
+  await expect(brief.getByRole("heading", { level: 1, name: ROLE })).toBeVisible()
+  await expect(brief.getByRole("heading", { name: "Documents sent" })).toBeVisible()
+  await expect(brief.getByText("Asked about the platform team.")).toBeVisible()
+  await expect(brief.getByText(/Northwind resume/)).toBeVisible()
+  await expect(brief.getByRole("paragraph").filter({ hasText: "Ada Lovelace" })).toBeVisible()
+  await expect(brief.getByText("Ada Lovelace · Hiring manager")).toBeVisible()
+
+  await page.goto("/settings")
+  const card = page.locator("#calendar-feed")
+  await card.getByRole("button", { name: "Create feed" }).click()
+  const url = (await card.locator("code").innerText()).trim()
+  expect(url).toMatch(/^http:\/\/localhost(:\d+)?\/cal\/[A-Za-z0-9_-]{43}\.ics$/)
+  await expect(card.getByRole("button", { name: "Copy feed URL" })).toBeVisible()
+  await expect(card.getByRole("link", { name: "Apple Calendar" })).toHaveAttribute("href", /^webcal:\/\//)
+  await expect(card.getByRole("link", { name: /Google Calendar/ })).toHaveCount(0)
+
+  const feed = await fetch(url, { redirect: "manual" })
+  expect(feed.status).toBe(200)
+  expect(feed.headers.get("content-type")).toContain("text/calendar")
+  expect(feed.headers.get("cache-control")).toContain("no-store")
+  const body = await feed.text()
+  expect(body).toContain("BEGIN:VCALENDAR\r\n")
+  expect(body).toContain("Hiring manager screen")
+  expect(body).not.toContain("meet.example")
+  for (const line of body.split("\r\n")) expect(Buffer.byteLength(line)).toBeLessThanOrEqual(75)
+  const parsed = new ICAL.Component(ICAL.parse(body))
+  expect(parsed.getAllSubcomponents("vevent").length).toBeGreaterThan(0)
+
+  await card.getByRole("button", { name: "Revoke feed" }).click()
+  await expect(card.getByText("No feed yet")).toBeVisible()
+  expect((await fetch(url, { redirect: "manual" })).status).toBe(404)
+  expect((await fetch(`${new globalThis.URL(page.url()).origin}/cal/${"a".repeat(43)}.ics`, { redirect: "manual" })).status).toBe(404)
+})
+
+test("Documents: a stored file downloads through a signed link and stays private", async ({ page }) => {
+  await page.goto("/documents")
+  const fileForm = page.locator("form").filter({ has: page.locator("input[type=file]") })
+  await fileForm.locator("input[type=file]").setInputFiles({
+    name: "northwind-resume.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Platform engineer resume\n"),
+  })
+  await fileForm.getByLabel("Title").fill("Stored resume")
+  await fileForm.getByRole("button", { name: "Upload" }).click()
+  const link = page.getByRole("link", { name: "Stored resume" })
+  await expect(link).toBeVisible()
+
+  const href = await link.getAttribute("href")
+  const downloaded = await page.request.get(href!)
+  expect(downloaded.ok()).toBeTruthy()
+  expect(await downloaded.text()).toContain("Platform engineer resume")
+
+  const fileUrl = href!.startsWith("http") ? href! : new globalThis.URL(href!, page.url()).toString()
+  const blocked = await fetch(fileUrl, { redirect: "manual" })
+  expect(blocked.status).toBe(307)
+  expect(blocked.headers.get("location")).toContain("/sign-in")
+
+  await page.getByRole("listitem").filter({ hasText: "Stored resume" }).getByRole("button", { name: "Delete" }).click()
+  await expect(link).toHaveCount(0)
 })
 
 test("J5: an export imports into an empty workspace with nothing lost", async ({ page }) => {

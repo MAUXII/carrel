@@ -18,11 +18,10 @@
 --   user B        22222222-2222-4222-8222-222222222222
 --   A stage       a1000000-0000-4000-8000-000000000001   B stage   b1000000-0000-4000-8000-000000000001
 --   A company     a2000000-0000-4000-8000-000000000001   B company b2000000-0000-4000-8000-000000000001
---   A opp         a3000000-0000-4000-8000-000000000001   B opp     b3000000-0000-4000-8000-000000000001
---   A opp 2       a3000000-0000-4000-8000-000000000002   B opp 2   b3000000-0000-4000-8000-000000000002
+--   A opp, A opp 2, B opp, B opp 2: generated ids, kept in scratch keys a_opp, a_opp2, b_opp, b_opp2
 --   A application a4000000-0000-4000-8000-000000000001   B app     b4000000-0000-4000-8000-000000000001
 --   A task        a5000000-0000-4000-8000-000000000001   B task    b5000000-0000-4000-8000-000000000001
---   A event       a6000000-0000-4000-8000-000000000001
+--   A event       generated id, kept in scratch key a_event
 
 begin;
 
@@ -36,6 +35,14 @@ create temp table tap_out (
 -- Tests run under SET ROLE authenticated/anon and still write here.
 grant select, insert on tap_out to public;
 grant usage, select on sequence tap_out_n_seq to public;
+
+-- Opportunity and activity event ids have no insert grant (phase05_column_privileges),
+-- so the generated ids are kept here.
+create temp table scratch (
+  key   text primary key,
+  value text not null
+);
+grant select, insert, update on scratch to public;
 
 insert into tap_out (line) select plan(111);
 
@@ -142,20 +149,24 @@ insert into tap_out (line) select lives_ok(
 );
 
 insert into tap_out (line) select lives_ok(
-  $$ insert into public.opportunities (id, user_id, company_id, title, source_url, source_url_normalized)
+  $$ insert into public.opportunities (user_id, company_id, title, source_url, source_url_normalized)
      values
-       ('a3000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111',
+       ('11111111-1111-4111-8111-111111111111',
         'a2000000-0000-4000-8000-000000000001', 'Backend Engineer',
         'https://jobs.northwind.example/backend', 'jobs.northwind.example/backend'),
-       ('a3000000-0000-4000-8000-000000000002', '11111111-1111-4111-8111-111111111111',
+       ('11111111-1111-4111-8111-111111111111',
         null, 'Data Analyst', null, null) $$,
   'A can insert own opportunities (with and without company)'
 );
 
+insert into scratch (key, value)
+select case title when 'Backend Engineer' then 'a_opp' else 'a_opp2' end, id::text
+from public.opportunities where title in ('Backend Engineer', 'Data Analyst');
+
 insert into tap_out (line) select lives_ok(
   $$ insert into public.applications (id, user_id, opportunity_id, stage_id)
      values ('a4000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111',
-             'a3000000-0000-4000-8000-000000000001', 'a1000000-0000-4000-8000-000000000001') $$,
+             (select value::uuid from scratch where key = 'a_opp'), 'a1000000-0000-4000-8000-000000000001') $$,
   'A can insert own application'
 );
 
@@ -167,11 +178,16 @@ insert into tap_out (line) select lives_ok(
 );
 
 insert into tap_out (line) select lives_ok(
-  $$ insert into public.activity_events (id, user_id, actor_type, subject_type, subject_id, action)
-     values ('a6000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111',
+  $$ insert into public.activity_events (user_id, actor_type, subject_type, subject_id, action)
+     values ('11111111-1111-4111-8111-111111111111',
              'user', 'application', 'a4000000-0000-4000-8000-000000000001', 'application.created') $$,
   'A can insert own activity event'
 );
+
+insert into scratch (key, value)
+select 'a_event', id::text from public.activity_events
+where subject_id = 'a4000000-0000-4000-8000-000000000001' and action = 'application.created'
+order by created_at desc limit 1;
 
 insert into tap_out (line) select lives_ok(
   $$ update public.profiles set timezone = 'America/Sao_Paulo'
@@ -210,19 +226,23 @@ insert into tap_out (line) select lives_ok(
 );
 
 insert into tap_out (line) select lives_ok(
-  $$ insert into public.opportunities (id, user_id, company_id, title, source_url_normalized)
+  $$ insert into public.opportunities (user_id, company_id, title, source_url_normalized)
      values
-       ('b3000000-0000-4000-8000-000000000001', '22222222-2222-4222-8222-222222222222',
+       ('22222222-2222-4222-8222-222222222222',
         'b2000000-0000-4000-8000-000000000001', 'Product Designer', 'jobs.northwind.example/backend'),
-       ('b3000000-0000-4000-8000-000000000002', '22222222-2222-4222-8222-222222222222',
+       ('22222222-2222-4222-8222-222222222222',
         null, 'UX Researcher', null) $$,
   'B can insert own opportunities (same normalized URL as A is allowed)'
 );
 
+insert into scratch (key, value)
+select case title when 'Product Designer' then 'b_opp' else 'b_opp2' end, id::text
+from public.opportunities where title in ('Product Designer', 'UX Researcher');
+
 insert into tap_out (line) select lives_ok(
   $$ insert into public.applications (id, user_id, opportunity_id, stage_id)
      values ('b4000000-0000-4000-8000-000000000001', '22222222-2222-4222-8222-222222222222',
-             'b3000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000001') $$,
+             (select value::uuid from scratch where key = 'b_opp'), 'b1000000-0000-4000-8000-000000000001') $$,
   'B can insert own application'
 );
 
@@ -361,7 +381,7 @@ insert into tap_out (line) select throws_ok(
 
 insert into tap_out (line) select throws_ok(
   $$ update public.opportunities set company_id = 'a2000000-0000-4000-8000-000000000001'
-     where id = 'b3000000-0000-4000-8000-000000000001' $$,
+     where id = (select value::uuid from scratch where key = 'b_opp') $$,
   '23503', null::text,
   'B cannot re-point own opportunity at A''s company (composite FK)'
 );
@@ -389,7 +409,7 @@ insert into tap_out (line) select is(count(*)::int, 0, 'B cannot delete A''s app
 
 insert into tap_out (line) select throws_ok(
   $$ insert into public.applications (user_id, opportunity_id, stage_id)
-     values ('11111111-1111-4111-8111-111111111111', 'a3000000-0000-4000-8000-000000000002',
+     values ('11111111-1111-4111-8111-111111111111', (select value::uuid from scratch where key = 'a_opp2'),
              'a1000000-0000-4000-8000-000000000001') $$,
   '42501', null::text,
   'B cannot insert an application with user_id = A'
@@ -397,7 +417,7 @@ insert into tap_out (line) select throws_ok(
 
 insert into tap_out (line) select throws_ok(
   $$ insert into public.applications (user_id, opportunity_id, stage_id)
-     values ('22222222-2222-4222-8222-222222222222', 'a3000000-0000-4000-8000-000000000002',
+     values ('22222222-2222-4222-8222-222222222222', (select value::uuid from scratch where key = 'a_opp2'),
              'b1000000-0000-4000-8000-000000000001') $$,
   '23503', null::text,
   'B cannot create an application for A''s opportunity (composite FK)'
@@ -405,7 +425,7 @@ insert into tap_out (line) select throws_ok(
 
 insert into tap_out (line) select throws_ok(
   $$ insert into public.applications (user_id, opportunity_id, stage_id)
-     values ('22222222-2222-4222-8222-222222222222', 'b3000000-0000-4000-8000-000000000002',
+     values ('22222222-2222-4222-8222-222222222222', (select value::uuid from scratch where key = 'b_opp2'),
              'a1000000-0000-4000-8000-000000000001') $$,
   '23503', null::text,
   'B cannot place an application in A''s stage (composite FK)'
@@ -574,13 +594,13 @@ insert into tap_out (line) select is(
 -- activity_events is append-only, even for the owner.
 insert into tap_out (line) select throws_ok(
   $$ update public.activity_events set action = 'application.edited'
-     where id = 'a6000000-0000-4000-8000-000000000001' $$,
+     where id = (select value::uuid from scratch where key = 'a_event') $$,
   '42501', null::text,
   'owner cannot update own activity event'
 );
 
 insert into tap_out (line) select throws_ok(
-  $$ delete from public.activity_events where id = 'a6000000-0000-4000-8000-000000000001' $$,
+  $$ delete from public.activity_events where id = (select value::uuid from scratch where key = 'a_event') $$,
   '42501', null::text,
   'owner cannot delete own activity event'
 );
@@ -649,7 +669,7 @@ insert into tap_out (line) select lives_ok(
 
 insert into tap_out (line) select lives_ok(
   $$ insert into public.applications (user_id, opportunity_id, stage_id, applied_at, applied_confirmed_by, applied_evidence)
-     values ('11111111-1111-4111-8111-111111111111', 'a3000000-0000-4000-8000-000000000002',
+     values ('11111111-1111-4111-8111-111111111111', (select value::uuid from scratch where key = 'a_opp2'),
              'a1000000-0000-4000-8000-000000000001', now(), 'agent_with_evidence',
              '{"kind":"confirmation_email","received_at":"2026-12-05T12:00:00Z"}') $$,
   'agent_with_evidence confirmation with evidence is accepted'
@@ -657,7 +677,7 @@ insert into tap_out (line) select lives_ok(
 
 insert into tap_out (line) select throws_ok(
   $$ insert into public.applications (user_id, opportunity_id, stage_id)
-     values ('11111111-1111-4111-8111-111111111111', 'a3000000-0000-4000-8000-000000000002',
+     values ('11111111-1111-4111-8111-111111111111', (select value::uuid from scratch where key = 'a_opp2'),
              'a1000000-0000-4000-8000-000000000001') $$,
   '23505', null::text,
   'an opportunity can have only one application'
@@ -766,19 +786,19 @@ insert into tap_out (line) select lives_ok(
 );
 
 insert into tap_out (line) select is(
-  (select company_id from public.opportunities where id = 'a3000000-0000-4000-8000-000000000001'),
+  (select company_id from public.opportunities where id = (select value::uuid from scratch where key = 'a_opp')),
   null::uuid,
   'deleting a company sets opportunities.company_id to null'
 );
 
 insert into tap_out (line) select is(
-  (select user_id from public.opportunities where id = 'a3000000-0000-4000-8000-000000000001'),
+  (select user_id from public.opportunities where id = (select value::uuid from scratch where key = 'a_opp')),
   '11111111-1111-4111-8111-111111111111'::uuid,
   'deleting a company keeps opportunities.user_id'
 );
 
 insert into tap_out (line) select lives_ok(
-  $$ delete from public.opportunities where id = 'a3000000-0000-4000-8000-000000000001' $$,
+  $$ delete from public.opportunities where id = (select value::uuid from scratch where key = 'a_opp') $$,
   'A can delete own opportunity'
 );
 

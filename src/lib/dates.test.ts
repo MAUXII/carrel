@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { dateKeyToInstant, zonedDateKey, zonedDayRange, zonedMidnight } from "./dates"
+import { dateKeyToInstant, zonedDateKey, zonedDateTime, zonedDayRange, zonedMidnight } from "./dates"
 
 describe("zonedMidnight", () => {
   it("handles a fixed offset zone", () => {
@@ -42,5 +42,25 @@ describe("dateKeyToInstant", () => {
   it("rejects invalid dates", () => {
     expect(dateKeyToInstant("2026-02-30", "UTC")).toBeNull()
     expect(dateKeyToInstant("24/12/2026", "UTC")).toBeNull()
+  })
+})
+
+describe("zonedDateTime", () => {
+  it("converts a São Paulo afternoon to UTC", () => {
+    expect(zonedDateTime(2026, 6, 15, 15, 0, "America/Sao_Paulo")?.toISOString()).toBe("2026-06-15T18:00:00.000Z")
+  })
+  it("keeps the hour before and after the New York spring-forward", () => {
+    expect(zonedDateTime(2026, 3, 8, 1, 30, "America/New_York")?.toISOString()).toBe("2026-03-08T06:30:00.000Z")
+    expect(zonedDateTime(2026, 3, 8, 3, 30, "America/New_York")?.toISOString()).toBe("2026-03-08T07:30:00.000Z")
+  })
+  it("rejects the hour that spring-forward skips", () => {
+    expect(zonedDateTime(2026, 3, 8, 2, 30, "America/New_York")).toBeNull()
+  })
+  it("uses the earlier offset for the repeated fall-back hour", () => {
+    // 01:30 happens twice on 2026-11-01. The earlier one is still EDT.
+    expect(zonedDateTime(2026, 11, 1, 1, 30, "America/New_York")?.toISOString()).toBe("2026-11-01T05:30:00.000Z")
+  })
+  it("rejects an unknown time zone", () => {
+    expect(zonedDateTime(2026, 1, 1, 0, 0, "Mars/Olympus")).toBeNull()
   })
 })

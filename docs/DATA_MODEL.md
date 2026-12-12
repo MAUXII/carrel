@@ -97,13 +97,13 @@ Privileges
 - Supabase's default privileges grant ALL (including TRUNCATE, which bypasses RLS) to `anon` and `authenticated`. Every Phase 02 table and view revokes all from both, then grants only what is needed to `authenticated`. Later migrations must repeat this for each new table.
 - `profiles`: select, insert, update (no delete; removed only by account deletion).
 - `activity_events`: select, insert. No update/delete grant, so attempts fail with `42501` even for the owner.
-- Signup function `public.handle_new_user()` is the only `security definer` function; execute revoked from `public`, `anon`, `authenticated`.
+- Signup function `public.handle_new_user()` is the only `security definer` function in Phase 02; execute revoked from `public`, `anon`, `authenticated`. Phase 04 adds `calendar_feed` (section 7).
 
 Today helper views (`security_invoker = true`, select for `authenticated` only)
 - `today_tasks`: open tasks overdue or due today in `profiles.timezone` (`bucket` = `overdue` | `today`, `is_past_due`, opportunity and company names).
 - `today_stage_counts`: non-archived applications per stage, including empty stages.
 - `today_opportunities`: `pending_review`, or deadline within 7 days with no applied/archived application and not dismissed.
-- Upcoming interviews (Today question 3) wait for the `interviews` table (Phase 04).
+- `today_interviews` (Phase 04): scheduled interviews whose start falls today or tomorrow in the profile time zone.
 
 ## 6. Phase 03 implementation notes
 Migrations: `20261206000100_phase03_schema.sql` (tables, columns, checks, indexes, triggers) and `20261206000200_phase03_rls.sql` (RLS, grants, RPCs). Tests: `supabase/tests/rls_phase03.test.sql` (55 pgTAP assertions).
@@ -130,3 +130,21 @@ Import format (schema_version 1)
 - Links are normalized (scheme, `www`, fragment, trailing slash and tracking parameters removed) into `source_url_normalized`. Exact link = duplicate; same title + company = possible duplicate (excluded unless the user ticks it).
 - A bare company name never gets a guessed domain (job boards rarely match the employer). Date-only deadlines mean the end of that day in the profile time zone.
 - The server parses and checks duplicates on preview and again on commit; the browser never sends the normalized payload.
+
+## 7. Phase 04 implementation notes
+Migrations: `20261206000300_phase04_schema.sql` and `20261206000400_phase04_rls.sql`. Tests: `supabase/tests/rls_phase04.test.sql`.
+
+- `interviews` and `interview_participants` follow the composite FK pattern. `ends_at > starts_at`. `timezone` reuses `validate_profile_timezone()`. `ics_sequence` increments when the title, time, place, link or status changes.
+- `documents`: exactly one of `storage_path` and `external_url`. A stored path must be `{user_id}/{id}`. The browser uploads the bytes straight to the private `documents` bucket (50 MB; PDF, Word, text, Markdown); the server only records the row after the object is there. Downloads are 60-second signed URLs.
+- `application_documents.role` is `sent_resume`, `sent_cover_letter`, `portfolio` or `other`.
+- `calendar_feeds.token_hash` is SHA-256 (32 bytes). One live row per user. Users may update `include_details` and `revoked_at` only.
+- `calendar_feed(hex)` is `security definer`, granted to `anon`. It returns null for an unknown or revoked hash, and omits location and meeting links unless `include_details`. Cancelled interviews stay in the feed for 30 days as `STATUS:CANCELLED`.
+- `today_interviews` is `security_invoker`: scheduled interviews whose start falls today or tomorrow in the profile time zone.
+
+## 8. Phase 05 implementation notes
+Migrations: `20261206000500_phase05_schema.sql`, `20261206000600_phase05_rls.sql`, `20261206000700_phase05_dispatch_retry.sql`, `20261206000800_phase05_column_privileges.sql`, `20261206000900_phase05_inbox_list.sql`, `20261206001000_phase05_pipeline_list.sql`, `20261206001100_phase05_calendar_list.sql`, and `20261206001200_phase05_contacts_list.sql` (the last one replaces the dispatch function). Tests: `supabase/tests/rls_phase05.test.sql`.
+
+- `agent_grants` stores the SHA-256 of a 32-byte token, a display prefix, and a scope list. Users select, insert, delete and revoke their own rows. They cannot update the hash.
+- `opportunities.submitted_by_grant_id` and `activity_events.actor_grant_id` point at the grant (`on delete set null`). Table-level insert and update are replaced by a column list that omits those two, so a user cannot forge an assistant write (`20261206000800`).
+- `idempotency_keys` and `rate_limit_buckets` carry `user_id` so the owner can delete them. Only `agent_dispatch()` inserts them.
+- `agent_dispatch(hash, key, request_hash, op, input)` is `security definer`, granted to `anon`. Unknown, revoked and expired tokens return 401. A missing scope returns 403. Writes require an idempotency key (replay 24h, conflict 409) and every call counts toward 60 per minute (429). `opportunity.create` always inserts `pending_review` / `source = agent`. `opportunities.list` returns up to 50 Inbox rows (title, company, link; no posting text). `applications.list` returns up to 50 live Pipeline rows (title, company, stage, link; no notes). `calendar.list` returns interviews, open tasks and deadlines in a 90-day window (no meeting link, place or notes). `contacts.list` returns up to 50 people (name, role, company, related jobs; no email, phone, link or notes). `profile.read` returns the profile. D-07.

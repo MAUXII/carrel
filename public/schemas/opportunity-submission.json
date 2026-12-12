@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://carrel.app/schemas/opportunity-submission.json",
+  "title": "Carrel opportunity submission",
+  "description": "Body of POST /api/v1/opportunities. The job lands in the Inbox until the user approves it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title"],
+  "properties": {
+    "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "url": { "type": "string", "maxLength": 2048 },
+    "company": { "type": "string", "maxLength": 200 },
+    "location": { "type": "string", "maxLength": 200 },
+    "work_mode": { "enum": ["onsite", "hybrid", "remote"] },
+    "description": { "type": "string", "maxLength": 200000 }
+  }
+}

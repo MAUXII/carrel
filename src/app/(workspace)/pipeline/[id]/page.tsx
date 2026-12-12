@@ -7,6 +7,7 @@ import { ApplicationWorkspace } from "@/features/pipeline/workspace"
 import { zonedDateKey } from "@/lib/dates"
 import { requireUser } from "@/server/auth"
 import { listContactOptions } from "@/server/services/directory"
+import { listDocuments } from "@/server/services/documents"
 import { getProfile } from "@/server/services/profile"
 import { getApplication, listStages } from "@/server/services/pipeline"
 
@@ -26,8 +27,23 @@ async function ApplicationContent({ params }: { params: Promise<{ id: string }> 
   const { id } = await params
   if (!z.uuid().safeParse(id).success) notFound()
   const user = await requireUser()
-  const [app, stages, contacts, profile] = await Promise.all([getApplication(id), listStages(), listContactOptions(), getProfile(user.id)])
+  const [app, stages, contacts, profile, documents] = await Promise.all([
+    getApplication(id),
+    listStages(),
+    listContactOptions(),
+    getProfile(user.id),
+    listDocuments(),
+  ])
   if (!app) notFound()
   const timeZone = profile?.timezone ?? "UTC"
-  return <ApplicationWorkspace app={app} stages={stages} contacts={contacts} todayKey={zonedDateKey(new Date(), timeZone)} timeZone={timeZone} />
+  return (
+    <ApplicationWorkspace
+      app={app}
+      stages={stages}
+      contacts={contacts}
+      todayKey={zonedDateKey(new Date(), timeZone)}
+      timeZone={timeZone}
+      library={documents.map((doc) => ({ id: doc.id, title: doc.title }))}
+    />
+  )
 }
