@@ -25,6 +25,7 @@
 - Scope, architecture, visual direction, cost, security, branding, feature removal, new paid dependency: ask first.
 - Never silently reinterpret an explicit requirement.
 - Install a dependency only when needed; verify version, license and compatibility first.
+- Every correction becomes a deterministic check when possible: a lint rule, a test (Vitest, Playwright, pgTAP), a script or a stricter config. Ask "what check would have caught this?" and add it in the same change; name it as a follow-up if it is large.
 
 ## Stack
 Next.js (App Router) · TypeScript strict · React · Tailwind CSS · shadcn/ui · Supabase · Zod · Motion · Lucide · dnd kit · Vitest · Playwright · MCP TypeScript SDK · Vercel (Hobby; D-05).
