@@ -3,6 +3,9 @@
 ## Current phase
 **Phase 06 — Release: accepted by the owner 2026-12-07.** No phase is authorized after it; launch steps wait for the owner (D-17, D-22). Authorized 2026-12-06 with D-20, D-21 and D-22. Database step done: `phase06_delete_account` applied and every pgTAP suite green; `.mcp.json` is back to read-only. Do not reopen Phase 05. Do not change DNS or Vercel Authentication (D-17).
 
+## Harness (2026-12-12, owner request)
+Every correction becomes a deterministic check when possible (`CLAUDE.md`). Added: `pnpm check` (types, lint with zero warnings, unit tests, `check:repo`), a pre-commit hook in `.githooks/` (`git config core.hooksPath .githooks`, set on this clone), ESLint bans on route segment configs in `src/app` and hard-coded hosts in `e2e/`, `scripts/check-repo.mjs` (unique migration names; pgTAP `begin`/`rollback` and plan = assertions), `pnpm pgtap:sql` (one batch ending in a PASS/FAIL verdict row), `.gitattributes` and `.editorconfig` for LF. See `docs/QUALITY.md` → Deterministic checks. The verdict runner was not yet run against the database: on 2026-12-12 the Supabase MCP answered "Database is possibly not accessible at the moment" (Free projects pause after a week without activity).
+
 ## Phase 06 — accepted (built 2026-12-06, accepted 2026-12-07)
 - Landing page at `/` (signed-out; signed-in users still go to /today). Static.
 - Demo (D-21): `/demo`, `/demo/inbox`, `/demo/pipeline`, `/demo/calendar`. Fixed fictional data (`src/features/demo/data.ts`), no account, no database. Inbox decisions change only page state. Static.

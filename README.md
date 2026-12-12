@@ -51,6 +51,7 @@ Carrel is fully useful by hand and runs no AI of its own. Changes are listed in 
 | --- | --- |
 | `pnpm dev` | Start the development server |
 | `pnpm build` | Production build |
+| `pnpm check` | Types, lint, unit tests and repository checks; run before every commit |
 | `pnpm test` | Unit tests (Vitest) |
 | `pnpm typecheck` | TypeScript check |
 | `pnpm lint` | ESLint |
