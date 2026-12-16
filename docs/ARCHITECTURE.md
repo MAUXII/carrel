@@ -92,7 +92,7 @@ The service-role key is used only for account deletion and storage cleanup, in s
 ## 7. Deployment and free-tier constraints
 | Service | Free limits (2026-12-03, verify before launch) | Risk | Mitigation |
 |---|---|---|---|
-| Vercel Hobby (D-05) | Non-commercial use only; Fluid compute free allowance (verify current numbers before launch); functions pinned to `gru1` (São Paulo, next to Supabase sa-east-1) via `vercel.json` | Terms if Carrel takes money; usage caps pause the project instead of billing | Vercel Authentication on **all** deployments (`ssoProtection: all`) until launch approval; Pro (US$20/month) or Workers later |
+| Vercel Hobby (D-05) | Non-commercial use only; Fluid compute free allowance (verify current numbers before launch); functions pinned to `gru1` (São Paulo, next to Supabase sa-east-1) via `vercel.json` | Terms if Carrel takes money; usage caps pause the project instead of billing | Vercel Authentication on every deployment except the production custom domain (`all_except_custom_domains`, since launch on 2026-12-16; before that `all`); Pro (US$20/month) or Workers later |
 | Supabase Free | 2 projects; 500 MB DB; 1 GB storage (50 MB max file); 5 GB egress; 50k MAU; paused after 1 week inactivity; no backups; 1-day logs | Data loss, pausing | User-facing export; document pausing; self-hosters run their own backups |
 | Supabase Auth email | Built-in SMTP: 2 emails/hour, team addresses only | Email verification unusable without custom SMTP | Custom SMTP **[decision D-06]** |
 

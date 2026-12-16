@@ -149,8 +149,18 @@ export function SignInForm({ next }: { next?: string }) {
   )
 }
 
-export function SignUpForm() {
+export function SignUpForm({ emailOpen = true }: { emailOpen?: boolean }) {
   const [state, action] = React.useActionState(signUp, {})
+  if (!emailOpen) {
+    return (
+      <div className="flex flex-col gap-5">
+        <GitHubButton />
+        <p className="text-sm text-[var(--text-secondary-alpha)]">
+          Email sign-up opens once this instance can send email. For now, create your account with GitHub.
+        </p>
+      </div>
+    )
+  }
   return (
     <div className="flex flex-col gap-8">
       <GitHubButton />

@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
-import { env } from "@/lib/env"
+import { emailSignUpOpen, env } from "@/lib/env"
 import { forgotSchema, resetSchema, safeNext, signInSchema, signUpSchema, type FormState } from "./schemas"
 
 function fieldErrors(error: z.ZodError): FormState["fieldErrors"] {
@@ -46,6 +46,7 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
 }
 
 export async function signUp(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (!emailSignUpOpen) return { message: "Email sign-up is closed on this instance. Continue with GitHub." }
   const raw = { email: String(formData.get("email") ?? ""), password: String(formData.get("password") ?? "") }
   const parsed = signUpSchema.safeParse(raw)
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values: { email: raw.email } }
