@@ -7,7 +7,8 @@ import { Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog"
 import { Field } from "@/components/ui/field"
-import { Input, inputBase } from "@/components/ui/input"
+import { Input } from "@/components/ui/input"
+import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { removeCompany, removeContact, submitCompany, submitContact, type FormState } from "./actions"
 
@@ -107,14 +108,14 @@ export function ContactForm({ contact, companies }: { contact?: Contact; compani
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Company" htmlFor="ct-company" error={e.company_id}>
           {/* Keyed so the echoed value becomes the default React restores on form reset. */}
-          <select key={state.values?.company_id ?? "saved"} id="ct-company" name="company_id" defaultValue={state.values?.company_id ?? v?.company_id ?? ""} className={`${inputBase} h-[2.375rem] px-3 text-md`}>
-            <option value="">No company</option>
-            {companies.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <Select
+            key={state.values?.company_id ?? "saved"}
+            id="ct-company"
+            name="company_id"
+            label="Company"
+            defaultValue={state.values?.company_id ?? v?.company_id ?? ""}
+            options={[{ value: "", label: "No company" }, ...companies.map((c) => ({ value: c.id, label: c.name }))]}
+          />
         </Field>
         <Field label="Role" htmlFor="ct-role" error={e.role}>
           <Input id="ct-role" name="role" defaultValue={state.values?.role ?? v?.role ?? ""} maxLength={200} placeholder="Recruiter, hiring manager…" />

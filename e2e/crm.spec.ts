@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import ICAL from "ical.js"
-import { axe, resetAccount, todayKey } from "./support"
+import { axe, choose, dateLabel, pickDate, resetAccount, todayKey } from "./support"
 
 test.describe.configure({ mode: "serial" })
 
@@ -68,7 +68,7 @@ test("J1: capture an opportunity with Quick Add, catch the duplicate, promote it
   await interested.getByRole("link", { name: ROLE }).click()
   await expect(page.getByRole("heading", { level: 1, name: ROLE })).toBeVisible()
   await expect(page.getByLabel("Posting text")).toContainText("Own the deployment platform.")
-  await expect(page.getByRole("combobox", { name: "Stage", exact: true }).locator("option:checked")).toHaveText("Interested")
+  await expect(page.getByRole("combobox", { name: "Stage", exact: true })).toHaveText("Interested")
   expect(await axe(page)).toEqual([])
 })
 
@@ -87,13 +87,13 @@ test("Pipeline: keyboard drag and drop asks for the application date (J2), then 
   await expect(confirm).toBeVisible()
   await expect(confirm).toContainText("never marks a job as applied on its own")
   const today = await todayKey(page)
-  await expect(confirm.getByLabel("Date you applied")).toHaveValue(today)
+  await expect(confirm.getByLabel("Date you applied")).toHaveText(dateLabel(today))
   await confirm.getByRole("button", { name: "I applied" }).click()
 
   const followUp = page.getByRole("dialog", { name: "Plan a follow-up?" })
   await expect(followUp).toBeVisible()
   // Default is 7 days later; pick today so it shows in Today now.
-  await followUp.getByLabel("Follow up on").fill(today)
+  await pickDate(page, followUp.getByLabel("Follow up on"), today)
   await followUp.getByRole("button", { name: "Add follow-up" }).click()
   await expect(followUp).toBeHidden()
 
@@ -275,13 +275,13 @@ test("Contacts: create a company and a contact, link the contact to an applicati
 
   await page.goto("/contacts/new")
   await page.getByLabel("Name").fill("Ada Lovelace")
-  await page.getByLabel("Company").selectOption({ label: "Lumen Labs" })
+  await choose(page, page.getByLabel("Company"), "Lumen Labs")
   await page.getByLabel("Email").fill("not-an-email")
   await page.getByRole("button", { name: "Add contact" }).click()
   await expect(page.getByText("Enter a valid email address.")).toBeVisible()
   // Typed values survive a validation error.
   await expect(page.getByLabel("Name")).toHaveValue("Ada Lovelace")
-  await expect(page.getByLabel("Company").locator("option:checked")).toHaveText("Lumen Labs")
+  await expect(page.getByLabel("Company")).toHaveText("Lumen Labs")
   await page.getByLabel("Email").fill("ADA@lumen.example")
   await page.getByRole("button", { name: "Add contact" }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Ada Lovelace" })).toBeVisible()
@@ -291,7 +291,7 @@ test("Contacts: create a company and a contact, link the contact to an applicati
   await page.goto("/pipeline?view=list")
   await page.getByRole("link", { name: ROLE }).click()
   await expect(page.getByRole("heading", { level: 1, name: ROLE })).toBeVisible()
-  await page.getByRole("combobox", { name: "Contact" }).selectOption({ label: "Ada Lovelace · Lumen Labs" })
+  await choose(page, page.getByRole("combobox", { name: "Contact" }), "Ada Lovelace")
   await page.getByPlaceholder("Role (e.g. Recruiter)").fill("Hiring manager")
   await page.getByRole("button", { name: "Link", exact: true }).click()
   const people = page.getByRole("region", { name: "People" })
@@ -312,23 +312,23 @@ test("J3: schedule an interview, see it on Today and the calendar, then log note
   await expect(page.getByRole("heading", { level: 1, name: ROLE })).toBeVisible()
 
   const documents = page.getByRole("region", { name: "Documents" })
-  await documents.getByLabel("Document").selectOption({ label: "Northwind resume" })
+  await choose(page, documents.getByLabel("Document"), "Northwind resume")
   await documents.getByRole("button", { name: "Attach" }).click()
   const attached = documents.getByRole("listitem").filter({ hasText: "Northwind resume" })
   await expect(attached).toBeVisible()
   await expect(attached).toContainText("Resume sent")
 
   const interviews = page.getByRole("region", { name: "Interviews" })
-  const zone = await interviews.getByLabel("Time zone").inputValue()
+  const zone = await interviews.locator("input[name=timezone]").inputValue()
   const tomorrow = await page.evaluate((timeZone) => {
     const key = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date())
     const [year, month, day] = key.split("-").map(Number)
     return new Date(Date.UTC(year!, month! - 1, day! + 1)).toISOString().slice(0, 10)
   }, zone)
   await interviews.getByLabel("Title").fill("Hiring manager screen")
-  await interviews.getByLabel("Date").fill(tomorrow)
+  await pickDate(page, interviews.getByRole("button", { name: /^Date,/ }), tomorrow)
   await interviews.getByLabel("Meeting link").fill("https://meet.example/room")
-  await interviews.getByLabel("Interviewer").selectOption({ label: "Ada Lovelace" })
+  await choose(page, interviews.getByLabel("Interviewer"), "Ada Lovelace")
   await interviews.getByLabel("Prep checklist").fill("Review the job snapshot")
   await interviews.getByRole("button", { name: "Add interview" }).click()
   await expect(interviews.getByText("Hiring manager screen")).toBeVisible()
@@ -349,7 +349,7 @@ test("J3: schedule an interview, see it on Today and the calendar, then log note
   await page.getByRole("button", { name: "Mark done" }).click()
   await expect(page.getByText("completed")).toBeVisible()
 
-  await page.getByRole("combobox", { name: "Stage", exact: true }).selectOption({ label: "Interviewing" })
+  await choose(page, page.getByRole("combobox", { name: "Stage", exact: true }), "Interviewing")
   await expect(page.getByText("Moved to Interviewing")).toBeVisible()
   // axe reads a fading toast as low contrast; check once the toasts are gone.
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 })
@@ -358,7 +358,7 @@ test("J3: schedule an interview, see it on Today and the calendar, then log note
 
 test("Calendar feed: the ICS parses, week and month show the interview, a revoked token is a 404", async ({ page }) => {
   await page.goto("/settings")
-  const zone = await page.getByLabel("Time zone").inputValue()
+  const zone = await page.locator("input[name=timezone]").inputValue()
   const tomorrow = await page.evaluate((timeZone) => {
     const key = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date())
     const [year, month, day] = key.split("-").map(Number)

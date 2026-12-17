@@ -348,3 +348,65 @@
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * Thin, theme-colored scrollbars everywhere instead of the OS default with arrows.
+ * Chromium ignores ::-webkit-scrollbar once scrollbar-width/color are set, so the
+ * standard properties apply only where the pseudo-elements do not exist (Firefox).
+ */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--opacity-16) transparent;
+  }
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--opacity-16) padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--opacity-24);
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+/*
+ * Pipeline board: fade the side where more columns hide. The bottom strip (the scrollbar)
+ * stays unmasked so the bar never fades.
+ */
+@property --fade-l {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.board-scroller {
+  --fade-l: 0px;
+  --fade-r: 0px;
+  mask:
+    linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent) top / 100% calc(100% - 1rem) no-repeat,
+    linear-gradient(#000 0 0) bottom / 100% 1rem no-repeat;
+  transition:
+    --fade-l 200ms var(--ease),
+    --fade-r 200ms var(--ease);
+}
+.board-scroller[data-fade-start] {
+  --fade-l: 3rem;
+}
+.board-scroller[data-fade-end] {
+  --fade-r: 3rem;
+}

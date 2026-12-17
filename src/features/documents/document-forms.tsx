@@ -4,7 +4,9 @@ import * as React from "react"
 import { useFormStatus } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { FileField } from "@/components/ui/file-field"
 import { Input } from "@/components/ui/input"
+import { Select } from "@/components/ui/select"
 import { useRouter } from "next/navigation"
 import { addDocumentLink, attachToApplication, removeDocument, type DocumentFormState } from "./actions"
 import { storeDocumentFile } from "./upload"
@@ -53,10 +55,19 @@ function FileForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-2">
-      <label className="flex flex-col gap-1 text-sm">
-        File
-        <Input name="file" type="file" accept=".pdf,.doc,.docx,.txt,.md,application/pdf,text/plain,text/markdown" required />
-      </label>
+      <div className="flex flex-col gap-1 text-sm">
+        <span id="doc-file-label">File</span>
+        <FileField
+          id="doc-file"
+          name="file"
+          accept=".pdf,.doc,.docx,.txt,.md,application/pdf,text/plain,text/markdown"
+          required
+          compact
+          title="Choose a file"
+          hint="PDF, Word, text or Markdown · up to 50 MB"
+          aria-describedby="doc-file-label"
+        />
+      </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm">
           Title
@@ -100,11 +111,7 @@ function KindSelect() {
   return (
     <label className="flex flex-col gap-1 text-sm">
       Kind
-      <select name="kind" defaultValue="resume" className="h-[2.375rem] rounded-[0.5rem] border border-[var(--input-border)] bg-[var(--input-bg)] px-3 text-md">
-        {KINDS.map(([value, label]) => (
-          <option key={value} value={value}>{label}</option>
-        ))}
-      </select>
+      <Select name="kind" label="Kind" aria-label="Kind" defaultValue="resume" options={KINDS.map(([value, label]) => ({ value, label }))} />
     </label>
   )
 }
@@ -172,19 +179,11 @@ export function AttachForm({
       <input type="hidden" name="applicationId" value={applicationId} />
       <label className="flex flex-col gap-1 text-sm">
         Document
-        <select name="documentId" required className="h-[2.375rem] rounded-[0.5rem] border border-[var(--input-border)] bg-[var(--input-bg)] px-3 text-md">
-          {documents.map((doc) => (
-            <option key={doc.id} value={doc.id}>{doc.title}</option>
-          ))}
-        </select>
+        <Select name="documentId" label="Document" aria-label="Document" required defaultValue={documents[0]?.id} options={documents.map((doc) => ({ value: doc.id, label: doc.title }))} />
       </label>
       <label className="flex flex-col gap-1 text-sm">
         Used as
-        <select name="role" defaultValue="sent_resume" className="h-[2.375rem] rounded-[0.5rem] border border-[var(--input-border)] bg-[var(--input-bg)] px-3 text-md">
-          {ROLES.map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
+        <Select name="role" label="Used as" aria-label="Used as" defaultValue="sent_resume" options={ROLES.map(([value, label]) => ({ value, label }))} />
       </label>
       {state.message ? <p role="alert" className="text-sm text-[var(--error-text)]">{state.message}</p> : null}
       <Pending label="Attach" />

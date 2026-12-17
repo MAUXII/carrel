@@ -32,7 +32,7 @@ async function PipelineContent() {
       <div className="flex flex-col gap-4">
         <Card className="flex flex-wrap items-center gap-4">
           <Mascot size={40} mood="empty" />
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex min-w-0 flex-1 basis-[14rem] flex-col gap-0.5">
             <p className="text-md font-medium">No applications yet</p>
             <p className="text-sm text-[var(--text-muted)]">Move a job from your Inbox, or add one now and move it from there.</p>
           </div>

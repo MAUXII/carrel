@@ -5,13 +5,35 @@ import { toast } from "sonner"
 import { ArrowDown, ArrowUp, Plus, Settings2, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTrigger } from "@/components/ui/dialog"
-import { Input, inputBase } from "@/components/ui/input"
+import { Input } from "@/components/ui/input"
+import { Select } from "@/components/ui/select"
 import type { Stage } from "@/server/services/pipeline"
 import { addStage, editStage, removeStage, saveStageOrder } from "./actions"
 import { STAGE_KIND_LABEL } from "./labels"
 
-const KINDS = Object.entries(STAGE_KIND_LABEL)
-const selectClass = `${inputBase} h-[1.875rem] w-auto px-2 text-sm`
+const KIND_OPTIONS = Object.entries(STAGE_KIND_LABEL).map(([value, label]) => ({ value, label }))
+
+/** Shows the new type at once and rolls back if the save fails. */
+function StageKind({ stage, disabled, onChange }: { stage: Stage; disabled: boolean; onChange: (kind: string) => Promise<boolean> }) {
+  const [kind, setKind] = React.useState<string>(stage.kind)
+  return (
+    <Select
+      id={`stage-kind-${stage.id}`}
+      size="sm"
+      className="w-auto min-w-[8.5rem]"
+      label={`Type of ${stage.name}`}
+      value={kind}
+      disabled={disabled}
+      onValueChange={(next) => {
+        setKind(next)
+        void onChange(next).then((ok) => {
+          if (!ok) setKind(stage.kind)
+        })
+      }}
+      options={KIND_OPTIONS}
+    />
+  )
+}
 
 export function StageSettings({ stages }: { stages: Stage[] }) {
   const [busy, setBusy] = React.useState(false)
@@ -73,24 +95,7 @@ export function StageSettings({ stages }: { stages: Stage[] }) {
                 <label htmlFor={`stage-kind-${s.id}`} className="sr-only">
                   Type of {s.name}
                 </label>
-                <select
-                  id={`stage-kind-${s.id}`}
-                  className={selectClass}
-                  defaultValue={s.kind}
-                  disabled={busy}
-                  onChange={(e) => {
-                    const select = e.currentTarget
-                    void run(() => editStage(s.id, { kind: select.value })).then((ok) => {
-                      if (!ok) select.value = s.kind
-                    })
-                  }}
-                >
-                  {KINDS.map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                <StageKind stage={s} disabled={busy} onChange={(kind) => run(() => editStage(s.id, { kind }))} />
                 <Button
                   size="sm"
                   variant="naked"
@@ -153,13 +158,7 @@ export function StageSettings({ stages }: { stages: Stage[] }) {
             <label htmlFor="new-stage-kind" className="sr-only">
               New stage type
             </label>
-            <select id="new-stage-kind" className={selectClass} value={newKind} onChange={(e) => setNewKind(e.target.value)}>
-              {KINDS.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+            <Select id="new-stage-kind" size="sm" className="w-auto min-w-[8.5rem]" label="New stage type" value={newKind} onValueChange={setNewKind} options={KIND_OPTIONS} />
             <Button size="sm" type="submit" disabled={busy}>
               <Plus /> Add stage
             </Button>

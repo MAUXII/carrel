@@ -5,6 +5,9 @@ import { useFormStatus } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { DatePicker } from "@/components/ui/date-picker"
+import { Select } from "@/components/ui/select"
+import { TimeField } from "@/components/ui/time-field"
 import { Textarea } from "@/components/ui/textarea"
 import { googleCalendarUrl, outlookCalendarUrl } from "@/lib/calendar"
 import { saveInterviewOutcome, scheduleInterview, updateInterviewStatus, type InterviewFormState } from "./actions"
@@ -182,27 +185,23 @@ function ScheduleForm({
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Kind
-          <select name="kind" defaultValue="screen" className="h-[2.375rem] rounded-[0.5rem] border border-[var(--input-border)] bg-[var(--input-bg)] px-3 text-md">
-            {KINDS.map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
+          <Select name="kind" label="Kind" aria-label="Kind" defaultValue="screen" options={KINDS.map(([value, label]) => ({ value, label }))} />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Date
-          <Input name="date" type="date" required />
+          <DatePicker name="date" label="Interview date" aria-label="Date" required />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Time zone
-          <Input name="timezone" required defaultValue={timeZone} />
+          <Select name="timezone" label="Time zone" aria-label="Time zone" required defaultValue={timeZone} options={zoneOptions(timeZone)} />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Start
-          <Input name="start" type="time" required defaultValue="10:00" />
+          <TimeField name="start" label="Start" aria-label="Start" required defaultValue="10:00" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           End
-          <Input name="end" type="time" required defaultValue="10:45" />
+          <TimeField name="end" label="End" aria-label="End" required defaultValue="10:45" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Location
@@ -216,12 +215,13 @@ function ScheduleForm({
       {contacts.length ? (
         <label className="flex flex-col gap-1 text-sm">
           Interviewer
-          <select name="contactId" defaultValue="" className="h-[2.375rem] rounded-[0.5rem] border border-[var(--input-border)] bg-[var(--input-bg)] px-3 text-md">
-            <option value="">None</option>
-            {contacts.map((contact) => (
-              <option key={contact.id} value={contact.id}>{contact.full_name}</option>
-            ))}
-          </select>
+          <Select
+            name="contactId"
+            label="Interviewer"
+            aria-label="Interviewer"
+            defaultValue=""
+            options={[{ value: "", label: "None" }, ...contacts.map((contact) => ({ value: contact.id, label: contact.full_name }))]}
+          />
         </label>
       ) : null}
       <label className="flex flex-col gap-1 text-sm">
@@ -242,4 +242,11 @@ function Save() {
       {pending ? "Saving…" : "Add interview"}
     </Button>
   )
+}
+
+/** Every IANA zone the browser knows, always including the current one. */
+function zoneOptions(current: string) {
+  const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : []
+  const list = zones.includes(current) ? zones : [current, ...zones]
+  return list.map((z) => ({ value: z, label: z.replaceAll("_", " ") }))
 }

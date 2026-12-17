@@ -5,7 +5,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter } from "@/components/ui/dialog"
 import { Field } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import { DatePicker } from "@/components/ui/date-picker"
 import { addFollowUp } from "./actions"
 
 export function addDays(key: string, days: number) {
@@ -98,15 +98,7 @@ export function AppliedDialog({
                 Moving “{request.title}” to {request.stageName} records that you applied. Carrel never marks a job as applied on its own.
               </DialogDescription>
               <Field label="Date you applied" htmlFor="applied-on" error={error ?? undefined}>
-                <Input
-                  id="applied-on"
-                  type="date"
-                  value={appliedOn}
-                  max={todayKey}
-                  onChange={(e) => setAppliedOn(e.target.value)}
-                  required
-                  autoFocus
-                />
+                <DatePicker id="applied-on" label="Date you applied" value={appliedOn} max={todayKey} today={todayKey} onValueChange={setAppliedOn} required autoFocus />
               </Field>
               <DialogFooter>
                 <Button type="button" variant="light" onClick={onClose} disabled={busy}>
@@ -123,7 +115,7 @@ export function AppliedDialog({
             <form onSubmit={createFollowUp} className="flex flex-col gap-4" noValidate>
               <DialogDescription>Add a reminder to check in on “{request.title}”. It appears in Today on that date.</DialogDescription>
               <Field label="Follow up on" htmlFor="follow-up-on" error={error ?? undefined}>
-                <Input id="follow-up-on" type="date" value={dueOn} min={todayKey} onChange={(e) => setDueOn(e.target.value)} required autoFocus />
+                <DatePicker id="follow-up-on" label="Follow up on" value={dueOn} min={todayKey} today={todayKey} onValueChange={setDueOn} required autoFocus />
               </Field>
               <DialogFooter>
                 <Button type="button" variant="light" onClick={onClose} disabled={busy}>

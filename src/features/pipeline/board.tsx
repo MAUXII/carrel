@@ -35,6 +35,7 @@ import {
 import type { BoardCard, Stage } from "@/server/services/pipeline"
 import { moveCard } from "./actions"
 import { AppliedDialog, type AppliedRequest } from "./applied-dialog"
+import { BoardScroller } from "./board-scroller"
 import { PRIORITY } from "./labels"
 import { positionAt, toColumns, type Columns } from "./positions"
 
@@ -188,13 +189,13 @@ export function Board({ stages, cards, todayKey }: { stages: Stage[]; cards: Boa
           },
         }}
       >
-        <div role="region" aria-label="Pipeline board" tabIndex={0} className="-mx-5 overflow-x-auto px-5 pb-4 outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-[var(--text-primary)] md:-mx-8 md:px-8">
-          <ol className="flex min-h-[60vh] items-start gap-3" aria-label="Pipeline stages">
+        <BoardScroller label="Pipeline board">
+          <ol className="flex w-max items-start gap-3 max-md:min-h-[50vh]" aria-label="Pipeline stages">
             {stages.map((stage) => (
               <Column key={stage.id} stage={stage} cards={columns[stage.id] ?? []} stages={stages} onMove={moveTo} />
             ))}
           </ol>
-        </div>
+        </BoardScroller>
         <DragOverlay dropAnimation={reduceMotion ? null : undefined}>
           {active ? <CardBody card={active} overlay /> : null}
         </DragOverlay>
@@ -237,7 +238,7 @@ function Column({
   const { setNodeRef, isOver } = useDroppable({ id: stage.id })
   const headingId = `stage-${stage.id}`
   return (
-    <li className="flex w-[17rem] shrink-0 flex-col gap-2" aria-labelledby={headingId}>
+    <li className="flex w-[17rem] shrink-0 flex-col gap-2 max-md:w-[min(17rem,calc(100vw-4rem))] max-md:snap-start" aria-labelledby={headingId}>
       <div className="flex h-8 items-center justify-between px-1">
         <h2 id={headingId} className="truncate text-md font-semibold">
           {stage.name}
@@ -250,7 +251,7 @@ function Column({
         <ul
           ref={setNodeRef}
           className={cn(
-            "squircle flex min-h-24 flex-col gap-2 rounded-[var(--r-card)] bg-[var(--opacity-4)] p-2 transition-colors duration-200",
+            "squircle flex min-h-24 flex-col gap-2 overflow-y-auto overscroll-y-contain rounded-[var(--r-card)] bg-[var(--opacity-4)] p-2 transition-colors duration-200 md:max-h-[max(16rem,calc(100dvh-var(--board-top,16rem)-5rem))]",
             isOver && "bg-[var(--opacity-8)]",
           )}
         >

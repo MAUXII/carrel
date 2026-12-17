@@ -4,6 +4,7 @@ import * as React from "react"
 import { useFormStatus } from "react-dom"
 import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { DatePicker } from "@/components/ui/date-picker"
 import { Input } from "@/components/ui/input"
 import { addTask, type AddTaskState } from "./actions"
 
@@ -30,7 +31,7 @@ export function AddTaskForm({ todayKey }: { todayKey: string }) {
           maxLength={200}
         />
         <label htmlFor="new-task-due" className="sr-only">Due date</label>
-        <Input id="new-task-due" name="due_on" type="date" defaultValue={todayKey} className="w-auto" />
+        <DatePicker id="new-task-due" name="due_on" label="Due date" placeholder="No due date" defaultValue={todayKey} today={todayKey} className="w-auto min-w-[10rem]" />
         <AddButton />
       </div>
       {error ? <p id="new-task-error" role="alert" className="text-sm text-[var(--error-text)]">{error}</p> : null}

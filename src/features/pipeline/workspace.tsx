@@ -8,7 +8,9 @@ import { Archive, ArchiveRestore, CalendarCheck, ExternalLink, Plus, X } from "l
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Input, inputBase } from "@/components/ui/input"
+import { Input } from "@/components/ui/input"
+import { DatePicker } from "@/components/ui/date-picker"
+import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { ApplicationDocuments } from "@/features/documents/document-forms"
 import { InterviewSection } from "@/features/interviews/interview-section"
@@ -25,8 +27,6 @@ import {
 } from "./actions"
 import { AppliedDialog, addDays, type AppliedRequest } from "./applied-dialog"
 import { PRIORITY, WORK_MODE_LABEL } from "./labels"
-
-const selectClass = `${inputBase} h-[2.375rem] px-3 text-md`
 
 type Props = {
   app: ApplicationDetail
@@ -158,25 +158,21 @@ function StatusBar({ app, stages, todayKey }: { app: ApplicationDetail; stages: 
         <label htmlFor="app-stage" className="text-sm font-medium">
           Stage
         </label>
-        <select id="app-stage" className={selectClass} value={app.stage_id} disabled={busy} onChange={(e) => void changeStage(e.target.value)}>
-          {stages.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+        <Select id="app-stage" className="w-auto min-w-[10rem]" label="Stage" value={app.stage_id} disabled={busy} onValueChange={(v) => void changeStage(v)} options={stages.map((s) => ({ value: s.id, label: s.name }))} />
       </div>
       <div className="flex flex-col gap-1.5">
         <label htmlFor="app-priority" className="text-sm font-medium">
           Priority
         </label>
-        <select id="app-priority" className={selectClass} value={app.priority} disabled={busy} onChange={(e) => void changePriority(Number(e.target.value))}>
-          {[0, 1, 2, 3].map((p) => (
-            <option key={p} value={p}>
-              {PRIORITY[p].label}
-            </option>
-          ))}
-        </select>
+        <Select
+          id="app-priority"
+          className="w-auto min-w-[8rem]"
+          label="Priority"
+          value={String(app.priority)}
+          disabled={busy}
+          onValueChange={(v) => void changePriority(Number(v))}
+          options={[0, 1, 2, 3].map((p) => ({ value: String(p), label: PRIORITY[p].label }))}
+        />
       </div>
       {app.applied_at ? (
         <Badge tone="success" className="mb-2">
@@ -378,17 +374,11 @@ function TasksSection({ app, todayKey, dateFmt }: { app: ApplicationDetail; toda
             <label htmlFor="app-task-kind" className="sr-only">
               Task type
             </label>
-            <select id="app-task-kind" className={`${selectClass} w-auto`} value={kind} onChange={(e) => setKind(e.target.value)}>
-              {Object.entries(TASK_KIND).map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
+            <Select id="app-task-kind" className="w-auto min-w-[8rem]" label="Task type" value={kind} onValueChange={setKind} options={Object.entries(TASK_KIND).map(([value, label]) => ({ value, label }))} />
             <label htmlFor="app-task-due" className="sr-only">
               Due date
             </label>
-            <Input id="app-task-due" type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} className="w-auto" />
+            <DatePicker id="app-task-due" label="Due date" placeholder="No due date" value={dueOn} today={todayKey} onValueChange={setDueOn} className="w-auto min-w-[10rem]" />
             <Button type="submit" variant="light" disabled={busy}>
               <Plus /> Add
             </Button>
@@ -458,15 +448,14 @@ function ContactsSection({ app, contacts }: { app: ApplicationDetail; contacts: 
             <label htmlFor="link-contact" className="sr-only">
               Contact
             </label>
-            <select id="link-contact" className={selectClass} value={selected} onChange={(e) => setSelected(e.target.value)}>
-              <option value="">Choose a contact…</option>
-              {available.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.full_name}
-                  {c.company ? ` · ${c.company}` : ""}
-                </option>
-              ))}
-            </select>
+            <Select
+              id="link-contact"
+              label="Contact"
+              placeholder="Choose a contact…"
+              value={selected}
+              onValueChange={setSelected}
+              options={available.map((c) => ({ value: c.id, label: c.full_name, hint: c.company ?? undefined }))}
+            />
             <label htmlFor="link-role" className="sr-only">
               Role in this process
             </label>

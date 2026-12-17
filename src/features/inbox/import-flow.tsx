@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import { FileField } from "@/components/ui/file-field"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Textarea } from "@/components/ui/textarea"
 import { countPreview, MAX_IMPORT_BYTES, type ImportPreview, type PreviewRow, type RowStatus } from "@/features/import/format"
@@ -32,7 +33,6 @@ export function ImportFlow() {
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
   const [include, setInclude] = React.useState<Set<string>>(new Set())
-  const [fileName, setFileName] = React.useState<string | null>(null)
   const textRef = React.useRef("")
   const headingRef = React.useRef<HTMLHeadingElement>(null)
 
@@ -49,7 +49,6 @@ export function ImportFlow() {
       return
     }
     textRef.current = await file.text()
-    setFileName(file.name)
   }
 
   async function runPreview(e: React.FormEvent) {
@@ -116,7 +115,6 @@ export function ImportFlow() {
             variant="light"
             onClick={() => {
               textRef.current = ""
-              setFileName(null)
               setStep({ kind: "input" })
             }}
           >
@@ -184,27 +182,19 @@ export function ImportFlow() {
             setSource(v)
             setError(null)
             textRef.current = ""
-            setFileName(null)
           }}
           className="self-start"
         />
         {source === "file" ? (
-          <label
-            htmlFor="import-file"
-            className="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-[var(--r-card)] border-2 border-dashed border-[var(--border-secondary)] px-4 py-6 text-center transition-colors duration-300 hover:border-[var(--border-primary)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--text-primary)]"
-          >
-            <FileJson className="size-6 text-[var(--text-tertiary-alpha)]" aria-hidden="true" />
-            <span className="text-md font-medium">{fileName ?? "Choose a .json file"}</span>
-            <span className="text-sm text-[var(--text-muted)]">Up to 2 MB · Carrel export or an array of jobs</span>
-            <input
-              id="import-file"
-              type="file"
-              accept="application/json,.json"
-              onChange={onFile}
-              className="sr-only"
-              aria-describedby={error ? "import-error" : undefined}
-            />
-          </label>
+          <FileField
+            id="import-file"
+            accept="application/json,.json"
+            title="Choose a .json file"
+            hint="Up to 2 MB · Carrel export or an array of jobs"
+            icon={<FileJson />}
+            onFileChange={(_, e) => void onFile(e)}
+            aria-describedby={error ? "import-error" : undefined}
+          />
         ) : (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="import-text" className="text-md font-medium">

@@ -2,11 +2,11 @@
 
 import * as React from "react"
 import { toast } from "sonner"
-import { cn } from "cn"
 import { LocateFixed } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Field } from "@/components/ui/field"
-import { Input, inputBase } from "@/components/ui/input"
+import { Input } from "@/components/ui/input"
+import { Select } from "@/components/ui/select"
 import { saveProfile, type ProfileFormState } from "./actions"
 import type { Profile } from "@/server/services/profile"
 
@@ -42,19 +42,15 @@ export function ProfileForm({ profile, timeZones }: { profile: Profile; timeZone
       </Field>
       <Field label="Time zone" htmlFor="timezone" error={state.fieldErrors?.timezone} description="Today, due dates and interview times use this zone.">
         <div className="flex gap-2">
-          <select
+          <Select
             id="timezone"
             name="timezone"
+            label="Time zone"
             value={tz}
-            onChange={(e) => setTz(e.target.value)}
-            className={cn(inputBase, "h-[2.375rem] flex-1 px-3 text-md")}
-          >
-            {options.map((z) => (
-              <option key={z} value={z}>
-                {z.replaceAll("_", " ")}
-              </option>
-            ))}
-          </select>
+            onValueChange={setTz}
+            className="min-w-0 flex-1"
+            options={options.map((z) => ({ value: z, label: z.replaceAll("_", " ") }))}
+          />
           {detected && detected !== tz ? (
             <Button type="button" variant="light" onClick={() => setTz(detected)}>
               <LocateFixed /> Use {detected.split("/").pop()?.replaceAll("_", " ")}

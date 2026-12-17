@@ -31,6 +31,10 @@ import { Card, CardDescription, CardTitle } from "@/components/ui/card"
 import { Kbd } from "@/components/ui/kbd"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { SegmentedControl } from "@/components/ui/segmented-control"
+import { Select } from "@/components/ui/select"
+import { DatePicker } from "@/components/ui/date-picker"
+import { TimeField } from "@/components/ui/time-field"
+import { FileField } from "@/components/ui/file-field"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -288,6 +292,10 @@ export function DesignGallery() {
         </div>
       </Section>
 
+      <Section id="pickers" title="Select, date, time, file" spec="lux-input trigger + lux-menu popup (replaces native controls)">
+        <PickerDemo />
+      </Section>
+
       <Section id="segmented" title="Segmented control · gooey" spec="Button Switcher (/style-guide/controls)">
         <div className="flex flex-col gap-4">
           <Row label="Medium">
@@ -423,5 +431,48 @@ export function DesignGallery() {
         </div>
       </Section>
     </main>
+  )
+}
+
+const DEMO_ZONES = ["America/Sao_Paulo", "America/New_York", "America/Los_Angeles", "Europe/London", "Europe/Lisbon", "Europe/Berlin", "Asia/Tokyo", "Asia/Singapore", "Australia/Sydney", "Africa/Lagos", "Asia/Kolkata", "Pacific/Auckland", "UTC"]
+
+function PickerDemo() {
+  const [stage, setStage] = React.useState("interviewing")
+  const [date, setDate] = React.useState("")
+  return (
+    <div className="grid max-w-[40rem] gap-4 sm:grid-cols-2">
+      <Field label="Stage" htmlFor="demo-stage">
+        <Select
+          id="demo-stage"
+          label="Stage"
+          value={stage}
+          onValueChange={setStage}
+          options={[
+            { value: "interested", label: "Interested" },
+            { value: "applied", label: "Applied" },
+            { value: "interviewing", label: "Interviewing" },
+            { value: "offer", label: "Offer" },
+          ]}
+        />
+      </Field>
+      <Field label="Time zone (searchable)" htmlFor="demo-zone">
+        <Select id="demo-zone" label="Time zone" defaultValue="America/Sao_Paulo" options={DEMO_ZONES.map((z) => ({ value: z, label: z.replaceAll("_", " ") }))} />
+      </Field>
+      <Field label="Due date" htmlFor="demo-date">
+        <DatePicker id="demo-date" label="Due date" value={date} onValueChange={setDate} />
+      </Field>
+      <Field label="Start" htmlFor="demo-time">
+        <TimeField id="demo-time" label="Start" defaultValue="10:00" />
+      </Field>
+      <Field label="Small" htmlFor="demo-small">
+        <Select id="demo-small" size="sm" className="w-auto" label="Type" defaultValue="active" options={[{ value: "active", label: "Active" }, { value: "closed", label: "Closed" }]} />
+      </Field>
+      <Field label="Disabled" htmlFor="demo-disabled">
+        <Select id="demo-disabled" disabled defaultValue="a" options={[{ value: "a", label: "Can't change" }]} />
+      </Field>
+      <div className="sm:col-span-2">
+        <FileField id="demo-file" hint="PDF, Word, text or Markdown · up to 50 MB" />
+      </div>
+    </div>
   )
 }

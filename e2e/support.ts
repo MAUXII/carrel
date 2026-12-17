@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js"
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 
 export function account() {
   const email = process.env.E2E_P3_EMAIL
@@ -77,6 +77,8 @@ export async function todayKey(page: Page) {
 
 /** Runs axe-core in the page and returns serious and critical violations. */
 export async function axe(page: Page) {
+  // A control mid-transition (a button leaving its disabled look, a toast fading) reads as low contrast.
+  await page.evaluate(() => Promise.race([Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))), new Promise((r) => setTimeout(r, 2000))]))
   await page.addScriptTag({ path: "node_modules/axe-core/axe.min.js" })
   return page.evaluate(async () => {
     // @ts-expect-error injected global
@@ -85,4 +87,25 @@ export async function axe(page: Page) {
       .filter((v) => v.impact === "serious" || v.impact === "critical")
       .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)
   })
+}
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+/** Opens a Carrel Select (Radix or searchable) and picks the option whose label starts with `label`. */
+export async function choose(page: Page, trigger: Locator, label: string) {
+  await trigger.click()
+  await page.getByRole("option", { name: new RegExp(`^${escapeRegExp(label)}`) }).click()
+}
+
+/** Opens a Carrel DatePicker and picks a "YYYY-MM-DD" day, paging months forward if needed. */
+export async function pickDate(page: Page, trigger: Locator, key: string) {
+  await trigger.click()
+  const day = page.locator(`[data-day="${key}"]`)
+  for (let i = 0; i < 24 && !(await day.count()); i++) await page.getByRole("button", { name: "Next month" }).click()
+  await day.click()
+}
+
+/** The text a DatePicker trigger shows for a "YYYY-MM-DD" key, e.g. "Mar 2, 2026". */
+export function dateLabel(key: string) {
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${key}T00:00:00Z`))
 }

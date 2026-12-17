@@ -14,7 +14,8 @@ setup("sign in the Phase 03 test account", async ({ page }) => {
   await page.getByLabel("Email").fill(email)
   await page.getByLabel("Password", { exact: true }).fill(password)
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
-  await expect(page).toHaveURL(/\/today/)
+  // A fresh dev server compiles /today on this first redirect, which can take well over 10 s.
+  await expect(page).toHaveURL(/\/today/, { timeout: 60_000 })
   await page.context().storageState({ path: "e2e/.auth/p3.json" })
   // Dev server compiles routes on first visit; warm them so test timeouts measure the app, not the compiler.
   for (const path of ["/inbox", "/inbox/import", "/pipeline", "/pipeline/00000000-0000-4000-8000-000000000000", "/companies", "/contacts", "/settings"]) {
