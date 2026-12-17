@@ -73,8 +73,8 @@ Domains: `profile`, `opportunities`, `applications`, `companies`, `contacts`, `i
 The service-role key is used only for account deletion and storage cleanup, in server-only code, never in agent or UI request paths.
 
 ## 5. Agent interface rules
-- Scopes with an endpoint: `opportunities:write`, `opportunities:read`, `applications:read`, `calendar:read`, `contacts:read`, `profile:read`. Other names may be stored and do nothing (D-19).
-- Agent writes to opportunities land in Inbox (`status = pending_review`). Sensitive changes (stage → `applied`, `offer`, deletions, documents) require user approval or explicit scope.
+- Every stored scope has an endpoint since Phase 07 (D-23). `agent_dispatch()` checks the token, scope, idempotency key and rate limit once, then hands the operation to a private helper.
+- Agent writes to opportunities land in Inbox (`status = pending_review`). No agent call marks a job Applied: an assistant files an Applied claim with evidence and the user confirms it (`confirm_claims`). Moving into an `applied` stage is refused until the user has confirmed that job. Assistants never delete, never read or write notes, and never read document files.
 - `Idempotency-Key` header (REST) / `idempotency_key` arg (MCP) required on writes; stored 24 h per grant.
 - Rate limit per grant with a Postgres counter (free; no paid service). Return 429 with `Retry-After`.
 - Every agent call that writes creates an `activity_events` row with `actor_type = 'agent'`, grant id and request summary (no secrets).

@@ -2,7 +2,8 @@ import { expect, test as setup } from "@playwright/test"
 import { account } from "./support"
 
 setup("sign in the Phase 03 test account", async ({ page }) => {
-  setup.setTimeout(120_000)
+  // Most of this time is the dev server compiling routes on first visit (slow disks take minutes).
+  setup.setTimeout(600_000)
   const { email, password } = account()
   await page.goto("/sign-in")
   // A click that toggles the button only lands after hydration. Filling earlier is wiped.

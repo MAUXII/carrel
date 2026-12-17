@@ -13,7 +13,7 @@ test("J4: an assistant token submits to the Inbox, and the user approves it", as
   const origin = new URL(page.url()).origin
   const section = page.locator("section", { has: page.getByRole("heading", { name: "Assistants" }) })
 
-  await section.getByLabel("Name").fill("Scout")
+  await section.getByLabel("Name", { exact: true }).fill("Scout")
   await section.getByRole("checkbox", { name: "Read your calendar" }).check()
   await section.getByRole("checkbox", { name: "Read your contacts" }).check()
   await section.getByRole("button", { name: "Create assistant" }).click()
@@ -86,7 +86,7 @@ test("J4: an assistant token submits to the Inbox, and the user approves it", as
   await expect(page.getByRole("listitem").filter({ hasText: "MCP Researcher" }).getByText("From Scout")).toBeVisible()
 
   await page.goto("/settings")
-  await section.getByLabel("Name").fill("Reader")
+  await section.getByLabel("Name", { exact: true }).fill("Reader")
   await section.getByRole("checkbox", { name: "Add jobs to your Inbox" }).uncheck()
   await section.getByRole("checkbox", { name: "Read your Inbox" }).uncheck()
   await section.getByRole("checkbox", { name: "Read your Pipeline" }).uncheck()

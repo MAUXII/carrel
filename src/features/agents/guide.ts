@@ -15,7 +15,18 @@ export const MCP_TOOLS = {
   },
   list_applications: {
     scope: "applications:read",
-    description: "List jobs already in the Pipeline, newest first. Titles, company, stage and link. No notes.",
+    description:
+      "List jobs already in the Pipeline, newest first, with opportunity_id, stage, applied_at and whether an Applied claim is pending. Also lists the user's stages with their ids. No notes.",
+  },
+  move_application: {
+    scope: "applications:write",
+    description:
+      "Move an application to another stage (use stage ids from list_applications). Moving into a stage of kind applied fails with applied_needs_user until the user confirms the application.",
+  },
+  claim_applied: {
+    scope: "applications:confirm_applied",
+    description:
+      "Tell Carrel the user applied to a job, with evidence (confirmation email, confirmation page or applicant portal). Identify the job by opportunity_id or url. It waits as a claim until the user confirms it in the app.",
   },
   list_calendar: {
     scope: "calendar:read",
@@ -24,6 +35,26 @@ export const MCP_TOOLS = {
   list_contacts: {
     scope: "contacts:read",
     description: "List people the user knows, with their role, company and related jobs. No email, phone or notes.",
+  },
+  create_task: {
+    scope: "tasks:write",
+    description: "Add a task or follow-up (kind todo, follow_up, prep or deadline), optionally tied to an application and a due time.",
+  },
+  complete_task: {
+    scope: "tasks:write",
+    description: "Mark a task done. Repeating it is safe.",
+  },
+  create_contact: {
+    scope: "contacts:write",
+    description: "Add a person the user deals with. If a contact with the same email exists, its id comes back instead.",
+  },
+  update_contact: {
+    scope: "contacts:write",
+    description: "Change only the contact fields you send (role, company, email, phone, linkedin_url, relationship, last_contacted_at). Notes stay with the user.",
+  },
+  list_documents: {
+    scope: "documents:read",
+    description: "List the user's documents (title, kind, type, size, linked applications). Files and links are never shared.",
   },
   submit_opportunity: {
     scope: "opportunities:write",
@@ -51,12 +82,22 @@ Workflow for a job you found:
 2. Call submit_opportunity with the title, the link, the company and, if you have it, the posting text in description. Use an idempotency_key derived from the link, so a retry or a second run cannot create a duplicate.
 3. Tell the user the job is waiting in their Inbox. The user reviews it and decides whether it moves to the Pipeline.
 
+After the user applies (or you apply for them):
+1. Call claim_applied with the job's opportunity_id or url, the time of the application and the evidence you saw: kind, when you saw it, the sender or page, a reference if there is one, and a short summary.
+2. Tell the user the claim waits for their confirmation in Carrel (Inbox > Applied claims).
+
+Keeping the search current:
+- Move a stage with move_application only after a real signal, such as an interview invite, an offer or a rejection.
+- Use create_task for a follow-up the user should do, and complete_task when it is done.
+- Use create_contact and update_contact for recruiters and hiring managers the user is talking to.
+
 Rules:
-- Nothing you do marks a job as Applied, moves a Pipeline stage, creates tasks or edits contacts. Those stay with the user in the app. Never tell the user a job is applied in Carrel.
+- Only the user confirms Applied. claim_applied records a claim; never tell the user a job is Applied in Carrel until they confirm it.
+- Never invent evidence. If you did not see a confirmation, use kind "other" and say what you know in the summary, or do not claim.
 - Do not invent facts. Send only what the posting or the user said.
 - Lists return at most 50 items, newest first. Each token allows 60 calls per minute; on "rate_limited", wait and retry with the same idempotency_key.
 - The same idempotency_key with a different body fails with "idempotency_conflict". Use a new key only for a different job.
-- Do not import a history of old jobs unless the user asks: each one lands in the Inbox as new.
+- Do not import a history of old jobs unless the user asks. If they ask, add each job with submit_opportunity, then claim_applied with the original date, so the user can confirm them in one batch.
 
 More: /llms.txt on this site, and docs/ASSISTANTS.md in https://github.com/MAUXII/carrel.`
 
@@ -64,7 +105,7 @@ More: /llms.txt on this site, and docs/ASSISTANTS.md in https://github.com/MAUXI
 export function llmsTxt(origin: string) {
   return `# Carrel
 
-> Open-source personal career CRM. One person tracks jobs, applications, interviews, contacts and documents. Fully useful without AI; an assistant the user connects can read the workspace and add jobs to the Inbox for review.
+> Open-source personal career CRM. One person tracks jobs, applications, interviews, contacts and documents. Fully useful without AI; an assistant the user connects can read the workspace, add jobs to the Inbox, keep stages, tasks and contacts current, and file Applied claims the user confirms.
 
 ## For assistants
 

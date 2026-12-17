@@ -17,15 +17,32 @@ export const AGENT_SCOPES = [
 
 export type AgentScope = (typeof AGENT_SCOPES)[number]
 
-/** Endpoints that exist today. The rest are stored so later calls need no migration. */
-export const LIVE_SCOPES = ["opportunities:write", "opportunities:read", "applications:read", "calendar:read", "contacts:read", "profile:read"] as const satisfies readonly AgentScope[]
+/** Scopes with an endpoint, in the order Settings shows them. Since Phase 07 every stored scope is live. */
+export const LIVE_SCOPES = [
+  "opportunities:write",
+  "opportunities:read",
+  "applications:read",
+  "applications:write",
+  "applications:confirm_applied",
+  "tasks:write",
+  "calendar:read",
+  "contacts:read",
+  "contacts:write",
+  "documents:read",
+  "profile:read",
+] as const satisfies readonly AgentScope[]
 
 export const SCOPE_LABEL: Record<(typeof LIVE_SCOPES)[number], string> = {
   "opportunities:write": "Add jobs to your Inbox",
   "opportunities:read": "Read your Inbox",
   "applications:read": "Read your Pipeline",
+  "applications:write": "Move jobs between stages (never into Applied)",
+  "applications:confirm_applied": "Report applications for you to confirm",
+  "tasks:write": "Add and complete tasks",
   "calendar:read": "Read your calendar",
   "contacts:read": "Read your contacts",
+  "contacts:write": "Add and update contacts (never notes)",
+  "documents:read": "See document names (never the files)",
   "profile:read": "Read your profile",
 }
 

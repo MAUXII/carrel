@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { Suspense } from "react"
 import { cookies } from "next/headers"
-import { ArrowRight, CalendarClock, CircleCheck, Inbox } from "lucide-react"
+import { ArrowRight, BadgeCheck, CalendarClock, CircleCheck, Inbox } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Mascot } from "@/components/mascot/mascot"
@@ -13,6 +13,7 @@ import { zonedDateKey, zonedParts } from "@/lib/dates"
 import { requireUser } from "@/server/auth"
 import { getProfile } from "@/server/services/profile"
 import { getTodayData } from "@/server/services/today"
+import { countPendingClaims } from "@/server/services/claims"
 import { getOnboardingSteps } from "@/server/services/onboarding"
 import { GetStarted } from "@/features/onboarding/get-started"
 import { ONBOARDING_COOKIE } from "@/features/onboarding/constants"
@@ -53,14 +54,14 @@ async function TodayContent() {
   const profile = await getProfile(user.id)
   const timeZone = profile?.timezone ?? "UTC"
   const now = new Date()
-  const [data, steps, jar] = await Promise.all([getTodayData(), getOnboardingSteps(timeZone), cookies()])
+  const [data, steps, jar, claims] = await Promise.all([getTodayData(), getOnboardingSteps(timeZone), cookies(), countPendingClaims()])
   const showGetStarted = jar.get(ONBOARDING_COOKIE)?.value !== "hidden" && steps.some((s) => !s.done)
 
   const name = profile?.display_name?.split(" ")[0]
   const dateLabel = new Intl.DateTimeFormat("en", { timeZone, weekday: "long", month: "long", day: "numeric" }).format(now)
   const dueToday = data.tasks.filter((t) => !t.overdue).length
   const overdue = data.tasks.length - dueToday
-  const isEmpty = data.tasks.length === 0 && data.stages.every((s) => s.count === 0) && data.attention.length === 0 && data.upcoming.length === 0
+  const isEmpty = data.tasks.length === 0 && data.stages.every((s) => s.count === 0) && data.attention.length === 0 && data.upcoming.length === 0 && claims === 0
 
   return (
     <>
@@ -171,6 +172,18 @@ async function TodayContent() {
             </Link>
           </SectionHeading>
           <Card>
+            {claims ? (
+              <Link
+                href="/inbox#claims-heading"
+                className="flex min-h-11 items-center gap-3 border-b border-[var(--divider)] py-2 text-md underline-offset-4 hover:underline last:border-b-0"
+              >
+                <BadgeCheck className="size-4 shrink-0 text-[var(--text-tertiary-alpha)]" aria-hidden="true" />
+                <span className="flex-1">
+                  {claims} applied {claims === 1 ? "claim" : "claims"} to confirm
+                </span>
+                <ArrowRight className="size-3.5 text-[var(--text-tertiary-alpha)]" aria-hidden="true" />
+              </Link>
+            ) : null}
             {data.attention.length ? (
               <ul className="flex flex-col">
                 {data.attention.map((o) => (
@@ -195,7 +208,7 @@ async function TodayContent() {
                   </li>
                 ))}
               </ul>
-            ) : (
+            ) : claims ? null : (
               <EmptyState icon title="All caught up" body="No opportunities waiting for review and no deadlines this week." />
             )}
           </Card>

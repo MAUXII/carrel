@@ -4,8 +4,11 @@ import { hashAgentToken, newAgentToken, requestHash, type AgentScope } from "@/l
 import { normalizeJobUrl } from "@/lib/url"
 import { createAnonClient } from "@/lib/supabase/anon"
 import { createClient } from "@/lib/supabase/server"
-import type { OpportunitySubmission } from "@/features/agents/schema"
+import type { AppliedClaim, OpportunitySubmission } from "@/features/agents/schema"
 import { check, required } from "./db"
+import { WRITE_OPS, type AgentOp } from "@/features/agents/ops"
+
+export type { AgentOp } from "@/features/agents/ops"
 
 const envelope = z.object({
   ok: z.boolean(),
@@ -109,22 +112,34 @@ export function prepareOpportunity(input: OpportunitySubmission): PreparedOpport
 }
 
 /**
+ * A claim as the database stores it. A link becomes source_url_normalized, so the claim finds
+ * the job the same way a duplicate submission does. A bad link is null.
+ */
+export function prepareClaim(input: AppliedClaim): Record<string, unknown> | null {
+  const { url, ...rest } = input
+  if (!url) return rest
+  const normalized = normalizeJobUrl(url)
+  if (!normalized) return null
+  return { ...rest, source_url_normalized: normalized.key }
+}
+
+/**
  * Calls agent_dispatch. The token is hashed here and never written to a log.
  * Database errors become a generic 503 so a Postgres message cannot leak a row.
  */
 export async function dispatchAgent(
   token: string,
-  op: "opportunity.create" | "opportunities.list" | "applications.list" | "calendar.list" | "contacts.list" | "profile.read",
-  input: PreparedOpportunity | Record<string, never>,
+  op: AgentOp,
+  input: Record<string, unknown>,
   idempotencyKey: string | null,
 ): Promise<AgentEnvelope> {
   const db = await createAnonClient()
   const { data, error } = await db.rpc("agent_dispatch", {
     p_token_hash: hashAgentToken(token),
     p_idempotency_key: idempotencyKey,
-    p_request_hash: op === "opportunity.create" ? requestHash(input) : null,
+    p_request_hash: WRITE_OPS.has(op) ? requestHash(input) : null,
     p_op: op,
-    p_input: input,
+    p_input: input as never,
   })
   if (error) return { ok: false, status: 503, error: "unavailable" }
   const parsed = envelope.safeParse(data)

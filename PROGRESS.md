@@ -3,8 +3,13 @@
 ## Current phase
 **Phase 06 — Release: accepted by the owner 2026-12-07.** No phase is authorized after it. Launch with GitHub sign-in only is in progress (see below). Authorized 2026-12-06 with D-20, D-21 and D-22. Database step done: `phase06_delete_account` applied and every pgTAP suite green; `.mcp.json` is back to read-only. Do not reopen Phase 05. DNS stays with the owner.
 
-## Phase 07 — Assistant writes: design approved 2026-12-17, not built
-D-19 opened; assistants file Applied claims that the user confirms, one at a time or in a batch (D-23). Design approved; the implementation plan comes next. Needs a temporary read-write MCP for migrations when building.
+## Phase 07 — Assistant writes: built 2026-12-17, pending the owner's look
+D-19 opened; assistants file Applied claims that the user confirms, one at a time or in a batch (D-23).
+- Database, applied to `vdmwjbjdknifgqhrxode` only through a temporary read-write MCP (back to read-only): `phase07_dispatch_split`, `phase07_claims`, `phase07_application_ops`, `phase07_task_contact_document_ops`. pgTAP `rls_phase07.test.sql` PASS 56/56 and `rls_phase05.test.sql` PASS 31/31, rolled back. Phases 02 to 04 and 06 were not re-run after these migrations.
+- App: REST routes and MCP tools for stage moves, Applied claims, tasks, contacts and document metadata (13 MCP tools); Inbox lists pending claims above the jobs with batch confirm and reject; Today links to pending claims; `guide.ts` and `/llms.txt` updated. See `docs/ASSISTANTS.md` and `docs/DATA_MODEL.md` section 9.
+- Checks: `pnpm check` green. Full Playwright suite 55/55 on desktop and mobile, including `e2e/claims.spec.ts`: Today link to pending claims, batch confirm, reject by keyboard, Applied guard, tasks, contacts, documents, MCP over HTTP (13 tools, an idempotent write, `/llms.txt`). Claims screen and confirm dialog looked at in light and dark, desktop and phone.
+- Differs from the plan: `confirm_claims` and `reject_claims` are `security definer`, scoped to `carrel_require_user()`, instead of invoker functions with a definer status helper; one pgTAP file instead of two; claims show as a section at the top of Inbox instead of tabs; `/demo/inbox` has no sample claims.
+- Not done: a real MCP client sending a claim and a task against production, then the owner confirming it (needs deploy approval).
 
 ## Launch, GitHub sign-in only (started 2026-12-16, owner request)
 The owner approved going public on `carrel.maumau.dev` with GitHub as the only way to create an account, until custom SMTP exists (D-06). The repo MAUXII/carrel was made public the same day, after every commit was rewritten to the GitHub noreply email.
