@@ -36,11 +36,15 @@ Content-Type: application/json
 {"title":"Staff Engineer","company":"Initech","url":"https://initech.example/jobs/7"}
 ```
 
+## How an assistant learns the workflow
+
+The MCP server sends `instructions` on connect: what each tool does, the workflow for a found job (check Inbox and Pipeline, submit with a key derived from the link, tell the user it waits for review) and the rules (nothing marks Applied, no invented facts, limits, conflicts). `/llms.txt` serves the same text with the endpoints, for assistants that read the site first. Both come from `src/features/agents/guide.ts`; `guide.test.ts` fails when a tool registered in the MCP route is missing there.
+
 MCP is Streamable HTTP at `/api/mcp`, stateless, JSON responses, bearer token. There is no OAuth in this phase. Grok and Claude can use a bearer token or, if a client requires OAuth, the user still has the browser and the JSON import.
 
 ## Grok
 
-Not advertised, and no template repository is published (D-18). A live Grok client has not been run against Carrel: it cannot reach localhost or a preview that asks for Vercel Authentication. The same job can be added by hand or by JSON import.
+No template repository is published (D-18). On 2026-12-17 the owner connected a Grok agent to `https://carrel.maumau.dev/api/mcp` with a token: it listed the tools, read the profile and the empty lists, and planned to dedupe by link before submitting. The same job can still be added by hand or by JSON import.
 
 When you try it, point the client at your Carrel origin:
 
@@ -48,7 +52,7 @@ When you try it, point the client at your Carrel origin:
 {
   "mcpServers": {
     "carrel": {
-      "url": "http://localhost:3000/api/mcp",
+      "url": "https://carrel.maumau.dev/api/mcp",
       "headers": { "Authorization": "Bearer <token>" }
     }
   }

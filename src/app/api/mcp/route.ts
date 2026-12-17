@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js"
+import { MCP_INSTRUCTIONS, MCP_TOOLS } from "@/features/agents/guide"
 import { opportunitySubmission } from "@/features/agents/schema"
 import { agentJson } from "@/server/agent-http"
 import { bearerToken, dispatchAgent, prepareOpportunity, type AgentEnvelope, type PreparedOpportunity } from "@/server/services/agents"
@@ -31,11 +32,11 @@ async function handle(request: Request) {
   const token = bearerToken(request.headers.get("authorization"))
   if (!token) return agentJson(401, "unauthorized")
 
-  const server = new McpServer({ name: "carrel", version: "0.1.0" })
+  const server = new McpServer({ name: "carrel", version: "0.1.0" }, { instructions: MCP_INSTRUCTIONS })
   server.registerTool(
     "submit_opportunity",
     {
-      description: "Add a job to the user's Inbox. It stays there until the user approves it. Send a new idempotency_key for each job, and the same key to retry safely.",
+      description: MCP_TOOLS.submit_opportunity.description,
       inputSchema: {
         title: z.string(),
         url: z.string().optional(),
@@ -55,27 +56,27 @@ async function handle(request: Request) {
   )
   server.registerTool(
     "read_profile",
-    { description: "Read the user's display name, headline and time zone.", inputSchema: {} },
+    { description: MCP_TOOLS.read_profile.description, inputSchema: {} },
     async () => toolResult(await dispatchAgent(token, "profile.read", {}, null)),
   )
   server.registerTool(
     "list_opportunities",
-    { description: "List jobs waiting in the Inbox, newest first. Use this before adding another job with the same link.", inputSchema: {} },
+    { description: MCP_TOOLS.list_opportunities.description, inputSchema: {} },
     async () => toolResult(await dispatchAgent(token, "opportunities.list", {}, null)),
   )
   server.registerTool(
     "list_applications",
-    { description: "List jobs already in the Pipeline, newest first. Titles, company, stage and link. No notes.", inputSchema: {} },
+    { description: MCP_TOOLS.list_applications.description, inputSchema: {} },
     async () => toolResult(await dispatchAgent(token, "applications.list", {}, null)),
   )
   server.registerTool(
     "list_calendar",
-    { description: "List interviews, open tasks and deadlines in the next 90 days. No meeting links, places or notes.", inputSchema: {} },
+    { description: MCP_TOOLS.list_calendar.description, inputSchema: {} },
     async () => toolResult(await dispatchAgent(token, "calendar.list", {}, null)),
   )
   server.registerTool(
     "list_contacts",
-    { description: "List people the user knows, with their role, company and related jobs. No email, phone or notes.", inputSchema: {} },
+    { description: MCP_TOOLS.list_contacts.description, inputSchema: {} },
     async () => toolResult(await dispatchAgent(token, "contacts.list", {}, null)),
   )
 
