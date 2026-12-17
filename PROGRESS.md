@@ -3,12 +3,15 @@
 ## Current phase
 **Phase 06 — Release: accepted by the owner 2026-12-07.** No phase is authorized after it. Launch with GitHub sign-in only is in progress (see below). Authorized 2026-12-06 with D-20, D-21 and D-22. Database step done: `phase06_delete_account` applied and every pgTAP suite green; `.mcp.json` is back to read-only. Do not reopen Phase 05. DNS stays with the owner.
 
+## Phase 07 — Assistant writes: design approved 2026-12-17, not built
+D-19 opened; assistants file Applied claims that the user confirms, one at a time or in a batch (D-23). Design approved; the implementation plan comes next. Needs a temporary read-write MCP for migrations when building.
+
 ## Launch, GitHub sign-in only (started 2026-12-16, owner request)
 The owner approved going public on `carrel.maumau.dev` with GitHub as the only way to create an account, until custom SMTP exists (D-06). The repo MAUXII/carrel was made public the same day, after every commit was rewritten to the GitHub noreply email.
 - Done: `NEXT_PUBLIC_EMAIL_SIGNUP=off` hides the email form on `/sign-up` and makes the sign-up action refuse (unit test `src/lib/env.test.ts`; checked in the browser). Vercel: domain `carrel.maumau.dev` added to the project; Production env `NEXT_PUBLIC_APP_URL=https://carrel.maumau.dev` and `NEXT_PUBLIC_EMAIL_SIGNUP=off` (Preview has the flag too); production deploy `carrel-kk3ep6ibe`; Vercel Authentication switched from `all` to `all_except_custom_domains`. Checked with curl: the production alias `carrel-nine.vercel.app` answers 200, a per-deployment URL still answers 302 to the Vercel login.
 - Live 2026-12-16: `CNAME carrel -> 3c8920d2d0e77e5d.vercel-dns-017.com.` added at Hostinger (TTL 300); certificate issued with `vercel certs issue`; Supabase Site URL `https://carrel.maumau.dev`, redirect URLs `https://carrel.maumau.dev/**` and `http://localhost:3000/**` (the list was empty before, despite the 2026-12-06 note); `carrel-nine.vercel.app` answers 308 to `https://carrel.maumau.dev`. Checked: `/`, `/demo`, `/demo/pipeline`, `/sign-up` (GitHub only) answer 200, `/today` redirects to sign-in, a per-deployment URL still answers 302, "Continue with GitHub" reaches GitHub's authorize page.
 - Not verified yet: a full GitHub sign-in on the live domain (needs the owner's GitHub login); ICS subscribe in Google, Apple and Outlook (D-22). The GitHub OAuth app still shows the old name "Carrer Workspace".
-- 2026-12-17: the owner connected a Grok agent over MCP (profile and lists read, nothing submitted). Added MCP `instructions` and `/llms.txt` from one source (`src/features/agents/guide.ts`, test `guide.test.ts`) so an assistant learns the workflow and the rules on connect. No new scope or write.
+- 2026-12-17: a real MCP client connected to production (profile and lists read, nothing submitted). Added MCP `instructions` and `/llms.txt` from one source (`src/features/agents/guide.ts`, test `guide.test.ts`) so an assistant learns the workflow and the rules on connect. No new scope or write.
 - Still open: custom SMTP (D-06), trademark check (D-01), fresh self-host test (D-22). Email sign-up can still be called directly against the Supabase Auth API; such an account cannot sign in because no confirmation email reaches it.
 
 ## Harness (2026-12-12, owner request)
@@ -82,7 +85,7 @@ Authorized 2026-12-06. Owner choices: migrations via temporary read-write MCP (D
 - Keyboard: Ctrl+K palette filters and runs commands; account menu opens with Enter, arrows reach Sign out, Enter sends POST `/auth/sign-out` (303) and the session ends. (Radix moves menu focus in a `setTimeout`: zero-delay synthetic key presses, or a hidden browser pane with throttled timers, can drop arrow presses; human-speed input is not affected.) Mobile 375px: no overflow; More menu works.
 - Reduced motion (Playwright emulation): Pebble stays still.
 - `tsc`, `eslint`, `vitest`, `pnpm build` pass.
-- Not verified yet: real email confirmation and password-reset emails (need the owner's inbox; built-in SMTP only sends to team members), GitHub sign-in end to end (the button reaches GitHub's sign-in page), deployment.
+- Not verified yet: real email confirmation and password-reset emails (need a real inbox; built-in SMTP only sends to team members), GitHub sign-in end to end (the button reaches GitHub's sign-in page), deployment.
 
 ## Phase 01 — completed
 - Decisions approved when the user started Phase 01 with the recommendations: D-02 (AGPL-3.0 app, MIT template/schema), D-03 (7 primary sections + Settings), D-09 (vertical-slice roadmap), D-11 (Impeccable), D-12 (Inter).

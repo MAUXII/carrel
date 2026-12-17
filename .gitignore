@@ -21,3 +21,6 @@ next-env.d.ts
 
 # Playwright signed-in state
 e2e/.auth/
+
+# Internal working notes (design specs, plans). Not published.
+docs/superpowers/

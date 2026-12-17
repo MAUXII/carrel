@@ -41,3 +41,7 @@ Connections settings, agent grants, REST v1, MCP endpoint, idempotency, rate lim
 ## Phase 06 — Release
 Onboarding, demo mode, landing page, account deletion, self-hosting guide, security review, visual refinement, accessibility audit, release notes.
 **Accept when:** fresh self-host from README succeeds; full Playwright suite green on desktop + mobile; no serious axe issues; free-tier safeguards documented; the ICS feed subscribes in Google, Apple and Outlook (D-16); user approves public deploy.
+
+## Phase 07 — Assistant writes (D-19 opened, D-23)
+Assistants move stages (never into Applied), claim an application with evidence, create and complete tasks, create and update contacts, and list document metadata. The user confirms or rejects Applied claims one at a time or in a batch from Inbox.
+**Accept when:** pgTAP isolation, scope, idempotency and Applied-guard tests pass for every new operation; Playwright covers batch confirm and reject on desktop and mobile, keyboard only, light and dark; the MCP guide test covers the new tools; a real MCP client sends one claim and one task, and a user confirms the claim in the app.

@@ -6,6 +6,10 @@
 //    unique. (2026-12-06: a Phase 06 migration reused 001200, already phase05_contacts_list.)
 // 2. pgTAP suites: start with `begin;`, end with `rollback;`, and declare plan(N) equal to the
 //    number of assertions written into tap_out. (Keeps "N/N passed" honest.)
+// 3. Public docs: internal working notes (docs/superpowers/) are never tracked, and tracked
+//    Markdown does not describe the maintainer's personal use (their agent, inbox, counts).
+//    (2026-12-17: a design spec and progress notes described one person's setup in a public repo.)
+import { execFileSync } from "node:child_process"
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -47,6 +51,27 @@ for (const file of readdirSync(testsDir).filter((f) => f.endsWith(".test.sql")))
   const planned = Number(plans[0][1])
   const written = [...code.matchAll(ASSERTION)].length
   if (planned !== written) errors.push(`pgTAP ${file}: plan(${planned}) but ${written} assertions`)
+}
+
+// 3. Public docs -------------------------------------------------------------
+const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
+  .split("\0")
+  .filter(Boolean)
+for (const file of tracked.filter((f) => f.startsWith("docs/superpowers/"))) {
+  errors.push(`public docs ${file}: internal notes stay untracked (docs/superpowers/ is in .gitignore)`)
+}
+const PERSONAL = [
+  /\bthe owner (runs|uses|connected|imported|applied)\b/i,
+  /\bowner'?s (grok|agent|assistant|gmail|inbox|linkedin|applications)\b/i,
+  /\b(my|our) (grok|gmail|linkedin)\b/i,
+  /[a-z0-9._%+-]+@gmail\.com/i,
+]
+for (const file of tracked.filter((f) => f.endsWith(".md"))) {
+  const lines = readFileSync(join(root, file), "utf8").split(/\r?\n/)
+  lines.forEach((line, i) => {
+    const hit = PERSONAL.find((re) => re.test(line))
+    if (hit) errors.push(`public docs ${file}:${i + 1}: describes personal use (${hit}); write it for any user`)
+  })
 }
 
 if (errors.length) {

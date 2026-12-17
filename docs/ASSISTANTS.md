@@ -44,7 +44,7 @@ MCP is Streamable HTTP at `/api/mcp`, stateless, JSON responses, bearer token. T
 
 ## Grok
 
-No template repository is published (D-18). On 2026-12-17 the owner connected a Grok agent to `https://carrel.maumau.dev/api/mcp` with a token: it listed the tools, read the profile and the empty lists, and planned to dedupe by link before submitting. The same job can still be added by hand or by JSON import.
+No template repository is published (D-18). On 2026-12-17 a real MCP client connected to `https://carrel.maumau.dev/api/mcp` with a token: it listed the tools, read the profile and the empty lists, and planned to dedupe by link before submitting. The same job can still be added by hand or by JSON import.
 
 When you try it, point the client at your Carrel origin:
 
